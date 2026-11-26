@@ -43,7 +43,9 @@ Dá para registrar vários recebimentos na mesma parceria (por exemplo, 50% ante
 - Entre com o seu **e-mail e senha**, no celular ou no computador. Os dados ficam na nuvem (Supabase) e aparecem iguais em qualquer aparelho.
 - Só a sua conta vê as suas parcerias. Quem não entra com o seu login não vê nada.
 - Para sair: **Ajustes → Sair**.
-- Esqueceu a senha? Por enquanto, me peça ajuda: a tela de "esqueci a senha" ainda não existe no app.
+- **Manter conectada:** marcada, você não precisa digitar a senha toda vez. Desmarque em aparelhos que não são seus: a conta sai sozinha quando o navegador fechar.
+- **Esqueceu a senha?** Na tela Entrar, toque em **Esqueci minha senha**. Chega um e-mail com um link: abra, toque no link e crie a senha nova. O link vale por pouco tempo e só uma vez.
+- **Trocar a senha:** em **Ajustes → Trocar senha**.
 
 ## Backup (opcional)
 
