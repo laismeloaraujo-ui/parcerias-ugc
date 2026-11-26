@@ -54,11 +54,29 @@
           s.onload = ok; s.onerror = erro; document.head.appendChild(s);
         });
       }
-      this.sb = window.supabase.createClient(this.url, this.chave);
+      // "Manter conectada": sim = sessão guardada no aparelho (localStorage);
+      // não = sessão só enquanto o navegador estiver aberto (sessionStorage).
+      const lugar = () => (this.manterConectada() ? localStorage : sessionStorage);
+      const armazenamento = {
+        getItem: (k) => { try { return lugar().getItem(k); } catch { return null; } },
+        setItem: (k, v) => { try { lugar().setItem(k, v); } catch { /* sem armazenamento */ } },
+        removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* sem armazenamento */ } },
+      };
+      this.sb = window.supabase.createClient(this.url, this.chave, { auth: { storage: armazenamento, persistSession: true, detectSessionInUrl: true } });
       const { data } = await this.sb.auth.getSession();
       return !!data.session;
     }
-    async entrar(email, senha) { const { error } = await this.sb.auth.signInWithPassword({ email, password: senha }); if (error) throw error; }
+    manterConectada() { try { return localStorage.getItem('gestao-ugc:manter') !== 'nao'; } catch { return true; } }
+    async entrar(email, senha, manter = true) {
+      try { localStorage.setItem('gestao-ugc:manter', manter ? 'sim' : 'nao'); } catch { /* sem armazenamento */ }
+      const { error } = await this.sb.auth.signInWithPassword({ email, password: senha });
+      if (error) throw error;
+    }
+    async esqueciSenha(email) {
+      const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (error) throw error;
+    }
+    async novaSenha(senha) { const { error } = await this.sb.auth.updateUser({ password: senha }); if (error) throw error; }
     async criarConta(email, senha) {
       const { data, error } = await this.sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: location.origin + location.pathname } });
       if (error) throw error;

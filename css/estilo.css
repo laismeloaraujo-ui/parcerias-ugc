@@ -24,6 +24,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+input[type=checkbox] { accent-color: var(--vinho); }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--fundo); color: var(--tinta); font: 15px/1.45 var(--texto); padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 h1, h2, h3 { font-family: var(--titulo); font-weight: 600; letter-spacing: -.01em; margin: 0; }
