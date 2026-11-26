@@ -45,6 +45,10 @@ create table if not exists public.pagamentos (
 create index if not exists parcerias_user_data on public.parcerias(user_id, data_fechamento);
 create index if not exists pagamentos_parceria on public.pagamentos(parceria_id);
 
+-- Só usuárias logadas acessam as tabelas pela API (e as regras abaixo limitam às próprias linhas).
+revoke all on public.perfis, public.parcerias, public.pagamentos from anon;
+grant select, insert, update, delete on public.perfis, public.parcerias, public.pagamentos to authenticated;
+
 alter table public.perfis enable row level security;
 alter table public.parcerias enable row level security;
 alter table public.pagamentos enable row level security;

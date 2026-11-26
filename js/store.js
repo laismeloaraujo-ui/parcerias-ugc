@@ -50,7 +50,7 @@
       if (!window.supabase) {
         await new Promise((ok, erro) => {
           const s = document.createElement('script');
-          s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+          s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js';
           s.onload = ok; s.onerror = erro; document.head.appendChild(s);
         });
       }
@@ -59,7 +59,11 @@
       return !!data.session;
     }
     async entrar(email, senha) { const { error } = await this.sb.auth.signInWithPassword({ email, password: senha }); if (error) throw error; }
-    async criarConta(email, senha) { const { error } = await this.sb.auth.signUp({ email, password: senha }); if (error) throw error; }
+    async criarConta(email, senha) {
+      const { data, error } = await this.sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) throw error;
+      return !!data.session; // true = já entrou; false = precisa confirmar o e-mail
+    }
     async sair() { await this.sb.auth.signOut(); }
     async usuaria() { const { data } = await this.sb.auth.getUser(); return data.user ? { email: data.user.email, id: data.user.id } : null; }
     async carregar() {
@@ -73,7 +77,9 @@
     }
     async salvarParceria(p, pags) {
       const u = await this.usuaria();
-      const reg = { ...p, id: p.id || uid(), user_id: u.id, updated_at: agora() };
+      const { origem, created_at, ...resto } = p;
+      const reg = { ...resto, id: p.id || uid(), user_id: u.id, updated_at: agora() };
+      if (created_at) reg.created_at = created_at;
       let r = await this.sb.from('parcerias').upsert(reg); if (r.error) throw r.error;
       r = await this.sb.from('pagamentos').delete().eq('parceria_id', reg.id); if (r.error) throw r.error;
       if (pags.length) {

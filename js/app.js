@@ -531,12 +531,20 @@
 
   function telaLogin() {
     $('#btn-adicionar').hidden = true;
-    $('#conteudo').innerHTML = `<div class="login caixa-info"><h3>Entrar</h3><p>Use seu e-mail e senha.</p>
+    $$('.abas, .abas-baixo').forEach((n) => (n.hidden = true));
+    $('#conteudo').innerHTML = `<div class="login caixa-info"><h3>Entrar</h3><p>Use seu e-mail e senha.</p><p style="font-size:13px">Primeira vez? Digite seu e-mail, crie uma senha (mínimo 8 caracteres) e toque em <b>Criar conta</b>.</p>
       <form class="form" id="f-login"><input name="email" type="email" placeholder="E-mail" required autocomplete="email"><input name="senha" type="password" placeholder="Senha" required autocomplete="current-password">
       <div class="controles"><button class="btn btn-principal">Entrar</button><button type="button" class="btn" id="criar">Criar conta</button></div></form></div>`;
     const f = $('#f-login');
     f.addEventListener('submit', async (e) => { e.preventDefault(); try { await S.entrar(f.email.value, f.senha.value); location.reload(); } catch (err) { alert(err.message); } });
-    $('#criar').addEventListener('click', async () => { try { await S.criarConta(f.email.value, f.senha.value); alert('Conta criada. Confira seu e-mail, se for pedido, e depois entre.'); } catch (err) { alert(err.message); } });
+    $('#criar').addEventListener('click', async () => {
+      if (!f.email.value || f.senha.value.length < 8) { alert('Preencha o e-mail e uma senha com pelo menos 8 caracteres.'); return; }
+      try {
+        const entrou = await S.criarConta(f.email.value, f.senha.value);
+        if (entrou) location.reload();
+        else alert('Conta criada! Abra o e-mail que chegou e toque no link de confirmação. Depois volte aqui e toque em Entrar.');
+      } catch (err) { alert(err.message); }
+    });
   }
 
   (async function iniciar() {
@@ -544,6 +552,16 @@
       const logada = await S.iniciar();
       if (S.modo === 'nuvem' && !logada) return telaLogin();
       await recarregar();
+      if (S.modo === 'nuvem') {
+        const u = await S.usuaria(); if (u) $('#sub-usuaria').textContent = u.email;
+        // Primeira vez na nuvem: oferece enviar os dados que já estavam guardados neste aparelho.
+        let local = null;
+        try { local = JSON.parse(localStorage.getItem('gestao-ugc:v1') || 'null'); } catch { /* sem dados locais */ }
+        if (!dados.parcerias.length && local && local.parcerias && local.parcerias.length &&
+            confirm(`Encontrei ${local.parcerias.length} parcerias salvas neste aparelho.\n\nEnviar todas para a sua conta? Assim elas aparecem em qualquer aparelho.`)) {
+          await S.substituirTudo(local); await recarregar(); aviso('Dados enviados para a sua conta.');
+        }
+      }
     } catch (err) { $('#conteudo').innerHTML = `<div class="caixa-info"><h3>Não foi possível abrir os dados</h3><p>${esc(err.message)}</p></div>`; return; }
     render();
   })();

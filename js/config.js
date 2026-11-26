@@ -1,8 +1,9 @@
-/* Configuração. Deixe vazio para guardar os dados só neste aparelho.
-   Etapa 2: depois de criar o projeto no Supabase, cole aqui a URL e a chave
-   pública "anon" (Project Settings > API). A chave anon pode ficar no site:
-   quem protege os dados são as regras de segurança do banco (schema.sql). */
+/* Configuração do projeto Supabase (login + dados na nuvem).
+   A chave "publishable" foi feita para ficar no site: quem protege os dados
+   são as regras de segurança do banco (supabase/schema.sql), que deixam cada
+   usuária ver só as próprias parcerias. Para voltar a guardar só no aparelho,
+   deixe os dois campos vazios. */
 window.APP_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://ooockaoyoliytpzxcwhv.supabase.co',
+  supabaseAnonKey: 'sb_publishable_Xu5luZNjgy1ihqyzlZJXSA_LBj-ZKeS',
 };
