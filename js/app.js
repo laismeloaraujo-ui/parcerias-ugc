@@ -310,7 +310,7 @@
         <div class="controles">
           <button class="btn btn-principal" id="exportar">Baixar backup (.json)</button>
           <button class="btn" id="exportar-csv">Baixar planilha (.csv)</button>
-          <label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="importar" accept=".json,application/json" hidden></label>
+          <label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="importar" hidden></label>
         </div>
         <p style="font-size:12px">Restaurar substitui tudo o que está no app pelos dados do arquivo.</p>
       </div>
