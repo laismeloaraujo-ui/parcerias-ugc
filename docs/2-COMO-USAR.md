@@ -1,4 +1,4 @@
-# Como usar o app Parcerias UGC
+# Como usar o app Meu Universo UGC
 
 ## As 4 abas
 

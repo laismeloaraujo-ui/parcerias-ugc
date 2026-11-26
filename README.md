@@ -1,4 +1,4 @@
-# Parcerias UGC: gestão de parcerias e finanças
+# Meu Universo UGC: gestão de parcerias e finanças
 
 App web (abre no celular e no computador) para controlar parcerias, cachês, permutas e entregas.
 

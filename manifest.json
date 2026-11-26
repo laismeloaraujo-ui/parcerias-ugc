@@ -1,6 +1,6 @@
 {
-  "name": "Parcerias UGC",
-  "short_name": "Parcerias",
+  "name": "Meu Universo UGC",
+  "short_name": "Universo UGC",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#F8F5EF",
