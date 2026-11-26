@@ -37,16 +37,17 @@ Dá para registrar vários recebimentos na mesma parceria (por exemplo, 50% ante
 - Ao abrir uma parceria, aparecem embaixo as **outras parcerias com a mesma marca**.
 - Mude o **status** conforme avança: Fechada → Aguardando produto → Produto recebido → Em produção → Aguardando aprovação → Entregue → Aguardando pagamento → Finalizada.
 
-## Backup (importante nesta etapa 1)
+## Entrar e onde ficam os dados
 
-Por enquanto, os dados ficam **no navegador do aparelho**. Por isso:
-- Faça **Ajustes → Baixar backup** toda semana e guarde o arquivo no Google Drive.
-- Para usar os mesmos dados em outro aparelho, abra o app nele e use **Ajustes → Restaurar backup** com esse arquivo. Atenção: restaurar substitui o que estiver lá.
-- Na etapa 2 (com conta no Supabase), os dados passam a ficar na nuvem e sincronizam sozinhos.
+- Endereço: **https://laismeloaraujo-ui.github.io/parcerias-ugc/**
+- Entre com o seu **e-mail e senha**, no celular ou no computador. Os dados ficam na nuvem (Supabase) e aparecem iguais em qualquer aparelho.
+- Só a sua conta vê as suas parcerias. Quem não entra com o seu login não vê nada.
+- Para sair: **Ajustes → Sair**.
+- Esqueceu a senha? Por enquanto, me peça ajuda: a tela de "esqueci a senha" ainda não existe no app.
 
-## Primeira vez: trazer os dados da planilha
+## Backup (opcional)
 
-**Ajustes → Restaurar backup** → escolha o arquivo `dados/importacao-planilha.json`.
+Os dados já ficam guardados na nuvem. Se quiser uma cópia extra, use **Ajustes → Baixar backup** ou **Baixar planilha (.csv)**, que abre no Excel ou no Google Planilhas.
 
 ## Instalar no celular como app
 
