@@ -1,0 +1,5 @@
+# Dados reais nunca vão para o GitHub
+dados/
+*.xlsx
+# conferência tem valores e marcas reais
+docs/3-CONFERENCIA.md
