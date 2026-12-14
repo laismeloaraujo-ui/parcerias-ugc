@@ -1,0 +1,34 @@
+# O Supabase gratuito pausa o projeto depois de 7 dias sem uso.
+# Esta rotina chama a função ping() do banco 2 vezes por semana para ele não pausar.
+# Usa só a chave pública (a mesma que já está no site). Não lê nem altera dados.
+name: Manter banco acordado
+
+on:
+  schedule:
+    - cron: '17 11 * * 1,4'   # segunda e quinta, 08:17 de Brasília
+  workflow_dispatch: {}        # permite rodar na mão pelo GitHub (aba Actions)
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: js/config.js
+          sparse-checkout-cone-mode: false
+      - name: Chamar ping() no Supabase
+        run: |
+          URL=$(grep -oP "supabaseUrl: '\K[^']+" js/config.js)
+          KEY=$(grep -oP "supabaseAnonKey: '\K[^']+" js/config.js)
+          for i in 1 2 3; do
+            CODE=$(curl -s -o resposta.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+            echo "Tentativa $i: HTTP $CODE · $(cat resposta.txt)"
+            [ "$CODE" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::O banco não respondeu. Ele pode estar pausado: entre no Supabase e toque em Restore project."
+          exit 1
