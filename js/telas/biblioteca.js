@@ -70,7 +70,7 @@
           <label>Link<input type="url" name="link" value="${esc(b.link ?? '')}" placeholder="https:// (Drive, Canva, post de referência...)"></label>
           <fieldset><legend>Arquivo</legend>
             <div id="bb-arquivo"></div>
-            ${nuvem ? '<label>Enviar arquivo (até 20 MB)<input type="file" name="arquivo"></label><p class="nota">Fica numa pasta só sua. O backup guarda o item, mas não o arquivo.</p>'
+            ${nuvem && !UI.liberado('arquivos') ? `<p class="nota">${UI.AVISO_PLANO.arquivos}</p>` : nuvem ? '<label>Enviar arquivo (até 20 MB)<input type="file" name="arquivo"></label><p class="nota">Fica numa pasta só sua. O backup guarda o item, mas não o arquivo.</p>'
               : '<p class="nota">Envio de arquivos só funciona com a sua conta (na nuvem).</p>'}
           </fieldset>
         </div>

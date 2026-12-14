@@ -161,3 +161,26 @@ Isso será verificado assim que o projeto for reativado.
 2. **Rodar os scripts SQL das migrações**: eu preparo cada arquivo e você cola no *SQL Editor* do Supabase, como foi feito com o `schema.sql`. Eu não peço nem uso as chaves secretas do banco.
 3. **Criar o projeto de testes no Supabase** (te guio passo a passo).
 4. Aprovar este plano, ou dizer o que mudar na ordem das fases.
+
+
+## Fase 5: preparação para SaaS e revisão de segurança (migração 006)
+
+- **Planos:** tabela `planos` (gratuito, pago/"Completo", fundadora) com `limites` e `recursos` em JSON; `perfis.plano` aponta para ela. A usuária só lê o próprio perfil e só muda o nome. Plano e assinatura mudam só pelo servidor.
+- **Limites no banco:**
+  - gatilho em `parcerias`, para a quantidade;
+  - regra RLS em `metas`;
+  - regra RLS em `biblioteca` (arquivo);
+  - regra do storage, para envio na pasta.
+- **Plano em vigor** (`plano_atual()`): "pago" com `assinatura_ate` vencida vale como gratuito, e nada é apagado.
+- **App:** lê `meu_plano()`. Sem a migração, segue tudo liberado como antes. Mostra o plano em Ajustes e avisa o limite ao criar uma parceria. Esconde Metas e o envio de arquivo quando o plano não libera.
+- **Revisão de segurança:**
+  - RLS ligada em todas as tabelas, com regra em todas;
+  - nenhuma permissão para anônimo;
+  - funções novas só para usuárias logadas;
+  - teste de isolamento por usuária em todas as tabelas com `user_id`.
+- **Celular:**
+  - campos com 16px, para o iPhone não dar zoom ao digitar;
+  - botões de fechar e setas com 40px;
+  - rentabilidade em cartões.
+- **Ordem das migrações:** se 004 ou 005 forem rodadas de novo, rode a 006 depois.
+- **Para cobrar no futuro:** basta um processo no servidor (ex.: webhook do meio de pagamento numa Edge Function) atualizar `perfis.plano` e `perfis.assinatura_ate`. O app e as regras já respeitam.

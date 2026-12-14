@@ -482,3 +482,14 @@ tr.clicavel:hover td { background: #FBF8F3; }
 .rent-num { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
 .rent-num > span { display: flex; flex-direction: column; font-size: 11px; color: var(--tinta-3); }
 .rent-num b { font-size: 14px; color: var(--tinta); }
+.lista-plano { margin: 6px 0; padding-left: 18px; }
+.lista-plano li { margin: 2px 0; }
+/* ---------- Fase 5: conforto no celular ---------- */
+@media (max-width: 760px) {
+  /* 16px nos campos: o iPhone não dá zoom sozinho ao tocar para digitar. */
+  input, select, textarea, .form input, .form select, .form textarea, .form .cont-linha input, .form .cont-linha select { font-size: 16px; }
+  /* Alvos de toque de pelo menos 40px. */
+  .fechar { min-width: 40px; min-height: 40px; }
+  .nav-mes .btn { min-width: 40px; min-height: 40px; }
+  .btn-texto { min-height: 36px; }
+}

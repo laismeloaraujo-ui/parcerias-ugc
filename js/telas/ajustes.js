@@ -2,9 +2,26 @@
 (function (UI) {
   const C = window.Calc;
   const S = window.Store;
-  const { $, aviso } = UI;
+  const { $, aviso, esc } = UI;
 
   /* ---------- AJUSTES ---------- */
+  // Plano da conta (migração 006). Não existe cobrança: só mostra o que o plano libera.
+  function htmlPlano() {
+    const pl = UI.plano();
+    if (!pl) return '';
+    const NOMES = { metas: 'Metas', arquivos: 'Arquivos na biblioteca' };
+    const lim = UI.limite('parcerias');
+    const itens = [
+      lim == null ? 'Parcerias sem limite' : `Parcerias: ${UI.dados.parcerias.length} de ${lim}`,
+      ...Object.entries(NOMES).map(([k, n]) => `${n}: ${UI.liberado(k) ? 'liberado' : 'plano Completo'}`),
+    ];
+    const vencida = pl.contratado === 'pago' && pl.id !== 'pago';
+    return `<div class="caixa-info"><h3>Seu plano: ${esc(pl.nome)}</h3><p>${esc(pl.descricao || '')}</p>
+      <ul class="lista-plano">${itens.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${vencida ? '<p class="nota">A assinatura venceu, então a conta voltou a valer como Gratuito. Nada foi apagado.</p>' : ''}
+      <p class="nota">Ainda não existe cobrança no app. Seus dados nunca são apagados por causa do plano.</p></div>`;
+  }
+
   function telaAjustes() {
     const nuvem = S.modo === 'nuvem';
     return `
@@ -25,6 +42,7 @@
         </div>
         <p style="font-size:12px">Restaurar substitui tudo o que está no app pelos dados do arquivo.</p>
       </div>
+      ${htmlPlano()}
       <div class="caixa-info"><h3>Guia de boas-vindas</h3><p>O passo a passo que aparece no Início (como cadastrar, resolver com um toque e acompanhar metas).</p>
         <button class="btn" id="ver-guia">Mostrar de novo no Início</button></div>
       ${nuvem ? '<div class="caixa-info"><h3>Conta</h3><p id="conta-email"></p><div class="controles"><button class="btn" id="trocar-senha">Trocar senha</button><button class="btn" id="sair">Sair</button></div></div>' : ''}
@@ -69,7 +87,7 @@
       try { await S.substituirTudo({ parcerias: [], pagamentos: [], conteudos: [], tarefas: [], marcas: [], interacoes: [], direitos_uso: [], notas_fiscais: [], biblioteca: [], metas: [] }); await UI.recarregar(); aviso('Dados apagados.'); UI.render(); }
       catch (err) { alert('Não foi possível apagar. Nada foi alterado.\n\n' + err.message); }
     });
-    if ($('#sair')) { S.usuaria().then((u) => { $('#conta-email').textContent = u ? `Conectada como ${u.email}` : ''; }); $('#sair').addEventListener('click', async () => { await S.sair(); location.reload(); }); $('#trocar-senha').addEventListener('click', () => UI.telaNovaSenha()); }
+    if ($('#sair')) { S.usuaria().then((u) => { const el = $('#conta-email'); if (el) el.textContent = u ? `Conectada como ${u.email}` : ''; }); $('#sair').addEventListener('click', async () => { await S.sair(); location.reload(); }); $('#trocar-senha').addEventListener('click', () => UI.telaNovaSenha()); }
   }
 
 

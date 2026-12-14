@@ -32,6 +32,9 @@ for (const m of migracoes) { await db.exec(sql('migracoes/' + m)); await db.exec
 
 const ANA = '11111111-1111-1111-1111-111111111111', BIA = '22222222-2222-2222-2222-222222222222';
 await db.exec(`insert into auth.users values ('${ANA}'), ('${BIA}')`);
+// Testas antigas sem limite de plano (os planos têm testes próprios no fim, com outra usuária).
+const semLimite = (...ids) => db.exec(`update public.perfis set plano = 'fundadora' where id in (${ids.map((i) => `'${i}'`).join(',')})`).catch(() => {});
+await semLimite(ANA, BIA);
 
 let ok = 0, falhas = 0;
 const t = async (nome, fn) => { try { await fn(); ok++; console.log('  ok  ', nome); } catch (e) { falhas++; console.log('  FALHOU', nome, '->', e.message); } };
@@ -231,6 +234,7 @@ await t('backup com legenda volta igual ao restaurar', async () => {
 /* ---------- Fase 3: marcas, conversas, direitos, notas e biblioteca (migração 004) ---------- */
 const CAROL = '33333333-3333-3333-3333-333333333333';
 await db.exec(`insert into auth.users values ('${CAROL}')`);
+await semLimite(CAROL);
 const marcasDe = (uid) => como(uid, (q) => q('select id, nome, etapa from marcas order by nome'));
 await t('migração cria as marcas das parcerias que já existiam e liga cada parceria', async () => {
   // Simula dados antigos: parcerias sem marca_id (gatilho desligado), depois roda a 004 de novo.
@@ -350,6 +354,72 @@ await t('metas no backup: backup antigo mantém; novo volta igual; apagar tudo z
   igual(r[0].r.metas, 2, 'backup com metas');
   r = await como(ANA, (q) => q('select substituir_tudo($1) as r', [JSON.stringify({ parcerias: [], pagamentos: [], metas: [] })]));
   igual(r[0].r.metas, 0, 'apagar tudo');
+});
+
+/* ---------- Fase 5: planos e limites (migração 006) ---------- */
+const DANI = '44444444-4444-4444-4444-444444444444', ELA = '55555555-5555-5555-5555-555555555555';
+await db.exec(`insert into auth.users values ('${DANI}'), ('${ELA}')`);
+const planoDe = (uid) => como(uid, (q) => q('select meu_plano() p')).then((r) => r[0].p);
+await t('planos: conta nova começa no Gratuito; a usuária não muda o próprio plano', async () => {
+  const p = await planoDe(DANI);
+  igual([p.id, p.limites.parcerias, p.recursos.metas, p.recursos.arquivos], ['gratuito', 30, false, false], 'gratuito');
+  await erroEsperado(() => como(DANI, (q) => q(`update perfis set plano = 'pago' where id = '${DANI}'`)), 'permission denied');
+  await erroEsperado(() => como(DANI, (q) => q(`update perfis set assinatura_ate = '2099-01-01' where id = '${DANI}'`)), 'permission denied');
+  await erroEsperado(() => como(DANI, (q) => q(`update planos set limites = '{}'`)), 'permission denied');
+  await erroEsperado(() => como(DANI, (q) => q(`insert into planos (id, nome) values ('hack', 'x')`)), 'permission denied');
+  await como(DANI, (q) => q(`update perfis set nome = 'Dani' where id = '${DANI}'`)); // o nome ela pode mudar
+  igual((await planoDe(DANI)).id, 'gratuito', 'continua gratuito');
+});
+await t('planos: Gratuito tem limite de 30 parcerias (conferido no banco)', async () => {
+  for (let i = 0; i < 29; i++) await db.exec(`insert into public.parcerias (user_id, marca, data_fechamento) values ('${DANI}', 'Loja ${i}', '2026-11-01')`);
+  await salvar(DANI, { ...PARC, id: undefined, origem: undefined, marca: 'Trigésima' }); // a 30ª passa
+  await erroEsperado(() => salvar(DANI, { ...PARC, id: undefined, origem: undefined, marca: 'Trigésima primeira' }), 'até 30 parcerias');
+  await erroEsperado(() => como(DANI, (q) => q(`insert into parcerias (marca, data_fechamento) values ('Direto', '2026-12-01')`)), 'até 30 parcerias');
+  const [n] = await como(DANI, (q) => q('select count(*)::int n from parcerias'));
+  igual(n.n, 30, 'nada passou do limite');
+  const [x] = await como(DANI, (q) => q('select id from parcerias limit 1'));
+  await como(DANI, (q) => q(`update parcerias set observacoes = 'editar continua livre' where id = $1`, [x.id]));
+});
+await t('planos: Gratuito não cria metas nem envia arquivo; textos e links da biblioteca continuam', async () => {
+  await erroEsperado(() => como(DANI, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-01', 'faturamento', 1000)`)), 'row-level security');
+  await erroEsperado(() => como(DANI, (q) => q(`insert into biblioteca (titulo, tipo, arquivo_path) values ('Contrato', 'contrato', '${DANI}/x/a.pdf')`)), 'row-level security');
+  await como(DANI, (q) => q(`insert into biblioteca (titulo, tipo, link) values ('Roteiro', 'roteiro', 'https://exemplo.com')`));
+});
+await t('planos: Completo libera tudo; assinatura vencida volta a valer como Gratuito sem apagar nada', async () => {
+  await db.exec(`update public.perfis set plano = 'pago', assinatura_ate = '2099-01-01' where id = '${DANI}'`);
+  igual((await planoDe(DANI)).id, 'pago', 'pago');
+  await salvar(DANI, { ...PARC, id: undefined, origem: undefined, marca: 'Agora pode' });
+  await como(DANI, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-01', 'faturamento', 1000)`));
+  await db.exec(`update public.perfis set assinatura_ate = '2020-01-01' where id = '${DANI}'`);
+  const p = await planoDe(DANI);
+  igual([p.id, p.contratado], ['gratuito', 'pago'], 'vencida');
+  const [n] = await como(DANI, (q) => q('select (select count(*) from parcerias)::int p, (select count(*) from metas)::int m'));
+  igual([n.p, n.m], [31, 1], 'nada apagado');
+  await erroEsperado(() => salvar(DANI, { ...PARC, id: undefined, origem: undefined, marca: 'Mais uma' }), 'até 30 parcerias');
+  const r = await como(DANI, (q) => q(`delete from metas returning id`));
+  igual(r.length, 1, 'apagar a própria meta continua possível');
+});
+await t('planos: Fundadora não tem limite; outra usuária não é afetada', async () => {
+  await db.exec(`update public.perfis set plano = 'fundadora' where id = '${ELA}'`);
+  for (let i = 0; i < 30; i++) await db.exec(`insert into public.parcerias (user_id, marca, data_fechamento) values ('${ELA}', 'Loja ${i}', '2026-11-01')`);
+  await salvar(ELA, { ...PARC, id: undefined, origem: undefined, marca: 'Sem limite' });
+  igual((await planoDe(ELA)).id, 'fundadora', 'fundadora');
+});
+await t('segurança: anônimo não lê planos nem chama funções; RLS e regras em todas as tabelas', async () => {
+  await erroEsperado(() => como(null, (q) => q('select * from planos')), 'permission denied');
+  await erroEsperado(() => como(null, (q) => q('select meu_plano()')), 'permission denied');
+  await erroEsperado(() => como(null, (q) => q('select * from perfis')), 'permission denied');
+  const [c] = await db.query(`select
+    not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity) as rls,
+    not exists (select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public') as anon,
+    not exists (select 1 from pg_tables t where schemaname = 'public' and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.tablename)) as regras`).then((r) => r.rows);
+  igual([c.rls, c.anon, c.regras], [true, true, true], 'conferência');
+  // Cada usuária só enxerga as próprias linhas em todas as tabelas com user_id.
+  const tabs = (await db.query(`select table_name t from information_schema.columns where table_schema = 'public' and column_name = 'user_id'`)).rows.map((r) => r.t);
+  for (const tb of tabs) {
+    const [v] = await como(DANI, (q) => q(`select count(*) filter (where user_id <> '${DANI}')::int n from ${tb}`));
+    igual(v.n, 0, 'linhas de outra usuária em ' + tb);
+  }
 });
 
 await t('restaurar o backup real da planilha (contagens batem)', async () => {

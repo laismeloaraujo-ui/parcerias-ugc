@@ -9,6 +9,11 @@
   const temFase1 = () => S.modo === 'local' || !!S.temFase1;
   const temFase3 = () => S.modo === 'local' || !!S.temFase3;
   const temFase4 = () => S.modo === 'local' || !!S.temFase4;
+  // Planos (migração 006). Sem plano carregado (modo local ou banco antigo) = tudo liberado.
+  const plano = () => (S.modo === 'nuvem' && S.plano) || null;
+  const liberado = (r) => { const p = plano(); return !p || !p.recursos || p.recursos[r] !== false; };
+  const limite = (r) => { const p = plano(); const v = p && p.limites ? p.limites[r] : null; return v == null ? null : Number(v); };
+  const AVISO_PLANO = { metas: 'Metas fazem parte do plano Completo.', arquivos: 'Enviar arquivos faz parte do plano Completo. Textos e links continuam liberados.' };
   const pagsDe = (id) => UI.dados.pagamentos.filter((g) => g.parceria_id === id).map((g) => ({ ...g }));
   const contsDe = (id) => (UI.dados.conteudos || []).filter((c) => c.parceria_id === id)
     .sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || String(a.created_at || '').localeCompare(String(b.created_at || ''))).map((c) => ({ ...c }));
@@ -325,6 +330,6 @@
     listaDoNumero(k.dataset.numero, k.dataset.numeroPeriodo ? JSON.parse(k.dataset.numeroPeriodo) : UI.prefs.periodo);
   });
 
-  Object.assign(UI, { temFase1, temFase3, temFase4, fotoParceria, pagsDe, contsDe, executar, avisoDesfazer, acao, abrirRecebimento, htmlPendencia, htmlPendenciasAgrupadas,
+  Object.assign(UI, { plano, liberado, limite, AVISO_PLANO, temFase1, temFase3, temFase4, fotoParceria, pagsDe, contsDe, executar, avisoDesfazer, acao, abrirRecebimento, htmlPendencia, htmlPendenciasAgrupadas,
     htmlEvento, textoEvento, abrirLista, linhaParceria, listaDoNumero, abrirTarefa, SEM_INTERNET });
 })(window.UI);

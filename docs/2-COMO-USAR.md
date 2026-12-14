@@ -66,6 +66,16 @@ Dá para registrar vários recebimentos na mesma parceria (por exemplo, 50% ante
 - **Esqueceu a senha?** Na tela Entrar, toque em **Esqueci minha senha**. Chega um e-mail com um link: abra, toque no link e crie a senha nova. O link vale por pouco tempo e só uma vez.
 - **Trocar a senha:** em **Ajustes → Trocar senha**.
 
+## Planos (preparação, sem cobrança)
+
+- Em **Ajustes → Seu plano** aparece o plano da conta e o que ele libera. A sua conta é **Fundadora**: tudo liberado, sem limite e sem prazo.
+- Contas novas começam no **Gratuito**: até 30 parcerias, sem Metas e sem envio de arquivos (textos e links da biblioteca continuam). O **Completo** libera tudo.
+- Os limites são conferidos pelo próprio banco, não só pela tela. Nenhum dado é apagado por causa do plano: se uma assinatura vencer, a conta volta a valer como Gratuito e tudo continua lá.
+- Ainda **não existe cobrança**. Para mudar o plano de alguém, hoje, é uma linha no Supabase (SQL Editor):
+  `update perfis set plano = 'pago', assinatura_ate = '2027-12-31' where id = (select id from auth.users where email = 'email@da.pessoa');`
+- Para mudar o que cada plano libera (por exemplo, 50 parcerias no Gratuito):
+  `update planos set limites = '{"parcerias": 50}' where id = 'gratuito';`
+
 ## Sem internet
 
 O app abre mesmo sem internet (por exemplo, no modo avião), mostrando os dados da última vez que você abriu com conexão. Aparece uma faixa amarela no topo avisando de quando são os dados.

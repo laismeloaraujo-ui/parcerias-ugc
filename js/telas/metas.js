@@ -20,6 +20,7 @@
 
   function telaMetas() {
     if (!UI.temFase4()) return `<div class="cabecalho-secao"><div><h2>Metas</h2></div></div><div class="caixa-info"><h3>Falta a atualização do banco</h3><p>Esta parte precisa da migração 005 no Supabase. Seus dados continuam todos aqui.</p></div>`;
+    if (!UI.liberado('metas')) return `<div class="cabecalho-secao"><div><h2>Metas</h2></div></div><div class="caixa-info"><h3>${UI.AVISO_PLANO.metas}</h3><p>Seu plano atual é <b>${esc(UI.plano().nome)}</b>. Os relatórios com os seus resultados continuam em <b>Relatórios</b>.</p></div>`;
     const p = UI.prefs;
     if (!/^\d{4}-\d{2}$/.test(p.mtMes || '')) p.mtMes = mesAtual();
     if (!C.TIPOS_META.some(([k]) => k === p.mtTipo)) p.mtTipo = 'faturamento';

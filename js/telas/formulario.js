@@ -13,6 +13,11 @@
   // modelo: dados para começar uma parceria nova (ex.: "virar parceria" no CRM). aoSalvar: chamado depois de salvar.
   function abrirFormulario(p, { copia = false, modelo = null, aoSalvar = null } = {}) {
     const novo = !p || copia;
+    const lim = novo ? UI.limite('parcerias') : null;
+    if (lim != null && UI.dados.parcerias.length >= lim) {
+      alert(`Seu plano (${UI.plano().nome}) permite até ${lim} parcerias e você já tem ${UI.dados.parcerias.length}. Para cadastrar mais, é preciso o plano Completo.`);
+      return;
+    }
     const base = p ? { ...p } : { status: 'Fechada', recorrencia: 'novo', data_fechamento: C.hojeISO(), ...(modelo || {}) };
     if (copia) Object.assign(base, { id: null, created_at: null, recorrencia: 'recorrente', status: 'Fechada', data_fechamento: C.hojeISO(), data_aproximada: null, produto_prevista: null, produto_efetiva: null, produto_recebido: false, entrega_prevista: null, entrega_efetiva: null, pagamento_previsto: null, origem: null, observacoes: null });
     const pags = novo ? [] : UI.dados.pagamentos.filter((g) => g.parceria_id === p.id).map((g) => ({ ...g }));

@@ -15,8 +15,13 @@
   const CHAVE = 'gestao-ugc:v1';
   const CHAVE_COPIA = 'gestao-ugc:copia-offline';
   // Sem internet, o Supabase devolve "Failed to fetch": troca por uma mensagem clara.
-  const erroRede = (e) => (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(String((e && e.message) || e))
-    ? new Error('Sem internet. Nada foi alterado: tente de novo quando a conexão voltar.') : e);
+  const erroRede = (e) => {
+    const m = String((e && e.message) || e);
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) return new Error('Sem internet. Nada foi alterado: tente de novo quando a conexão voltar.');
+    // Regra do banco (RLS) recusou: na prática, o plano não libera esse recurso.
+    if (/row-level security|violates row level/i.test(m)) return new Error('Isso não está liberado no seu plano. Nada foi alterado. Veja o seu plano em Ajustes.');
+    return e;
+  };
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2));
   const agora = () => new Date().toISOString();
   // Fase 3: tabelas novas (cada uma com o mesmo nome no banco e no backup).
@@ -229,6 +234,9 @@
       if (rm.error && !tabelaFaltando(rm.error)) throw erroRede(rm.error);
       this.temFase4 = !rm.error;
       extra.metas = rm.error ? [] : rm.data.map((x) => ({ ...x, valor: num(x.valor) }));
+      // Migração 006 (planos): sem ela, plano = null e tudo continua liberado como antes.
+      const rp = this.temFase4 ? await this.sb.rpc('meu_plano') : { error: true };
+      this.plano = rp.error || !rp.data ? null : rp.data;
       extra.interacoes = extra.interacoes.map((x) => ({ ...x, valor_proposto: num(x.valor_proposto) }));
       extra.direitos_uso = extra.direitos_uso.map((x) => ({ ...x, valor: num(x.valor) }));
       extra.notas_fiscais = extra.notas_fiscais.map((x) => ({ ...x, valor: num(x.valor) }));

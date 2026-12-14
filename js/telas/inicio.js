@@ -29,7 +29,7 @@
 
     UI.__previstos = previstos;
     // Metas do mês (só as que você definiu).
-    const metas = UI.temFase4() ? C.metasDoMes(d, hoje.slice(0, 7)).filter((x) => x.meta != null) : [];
+    const metas = UI.temFase4() && UI.liberado('metas') ? C.metasDoMes(d, hoje.slice(0, 7)).filter((x) => x.meta != null) : [];
     const fmtMeta = (x, v) => (x.formato === 'dinheiro' ? brl(v) : String(Math.round(v)));
     return `
       <div class="cabecalho-secao">
