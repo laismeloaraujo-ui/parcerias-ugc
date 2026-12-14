@@ -218,3 +218,7 @@ tfoot td { font-weight: 600; background: #FBF9F5; }
   .pag-linha { grid-template-columns: 1fr 1fr 36px; }
   .pag-linha .obs { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Aviso de "sem internet" (cópia guardada, só leitura) */
+.faixa-offline { max-width: 1148px; margin: 12px auto 0; padding: 10px 14px; border-radius: 12px; background: var(--alerta-bg); color: var(--alerta); font-size: 14px; line-height: 1.4; }
+@media (max-width: 1180px) { .faixa-offline { margin: 12px 16px 0; } }

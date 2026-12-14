@@ -21,7 +21,33 @@
   $$('[data-aba]').forEach((b) => b.addEventListener('click', () => { UI.prefs.aba = b.dataset.aba; salvarPrefs(); render(); scrollTo(0, 0); }));
   $('#btn-adicionar').addEventListener('click', () => UI.abrirFormulario(null));
 
-  async function recarregar() { UI.dados = await S.carregar(); }
+  async function recarregar() {
+    UI.dados = await S.carregar();
+    if (S.guardarCopia) S.guardarCopia(UI.dados);
+  }
+
+  // Sem internet: abre a última cópia guardada neste aparelho, só para consulta.
+  function abrirCopiaOffline() {
+    const c = S.lerCopia ? S.lerCopia() : null;
+    if (!c || !Array.isArray(c.parcerias)) return false;
+    UI.dados = { parcerias: c.parcerias, pagamentos: c.pagamentos || [] };
+    UI.somenteLeitura = true;
+    if (c.email) $('#sub-usuaria').textContent = c.email;
+    const quando = new Date(c.em);
+    const faixa = document.createElement('div');
+    faixa.className = 'faixa-offline'; faixa.setAttribute('role', 'status');
+    faixa.innerHTML = `<b>Sem internet.</b> Mostrando os dados de ${quando.toLocaleDateString('pt-BR')} às ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Para editar, conecte-se.`;
+    $('#conteudo').before(faixa);
+    $('#btn-adicionar').hidden = true;
+    window.addEventListener('online', () => location.reload(), { once: true });
+    render();
+    return true;
+  }
+
+  // Guarda o app no aparelho (abre sem internet e sempre busca a versão nova quando há conexão).
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* sem service worker: o app funciona igual, só não abre offline */ });
+  }
 
   // Lido antes do Supabase limpar o endereço: o link do e-mail de "esqueci a senha" chega com type=recovery.
   const HASH_INICIAL = location.hash;
@@ -30,12 +56,16 @@
 
   (async function iniciar() {
     try {
-      const logada = await S.iniciar();
+      let logada;
+      try { logada = await S.iniciar(); } catch (err) { if (abrirCopiaOffline()) return; throw err; }
       if (S.modo === 'nuvem' && VEIO_DO_LINK_DE_SENHA && logada) return UI.telaNovaSenha();
-      if (S.modo === 'nuvem' && !logada) return UI.telaLogin(LINK_EXPIRADO ? 'Esse link expirou ou já foi usado. Toque em "Esqueci minha senha" para receber outro.' : '');
-      await recarregar();
+      if (S.modo === 'nuvem' && !logada) {
+        if (!navigator.onLine && abrirCopiaOffline()) return;
+        return UI.telaLogin(LINK_EXPIRADO ? 'Esse link expirou ou já foi usado. Toque em "Esqueci minha senha" para receber outro.' : '');
+      }
+      try { await recarregar(); } catch (err) { if (abrirCopiaOffline()) return; throw err; }
       if (S.modo === 'nuvem') {
-        const u = await S.usuaria(); if (u) $('#sub-usuaria').textContent = u.email;
+        const u = await S.usuaria(); if (u) { $('#sub-usuaria').textContent = u.email; S.guardarCopia(UI.dados, u.email); }
         // Primeira vez na nuvem: oferece enviar os dados que já estavam guardados neste aparelho.
         let local = null;
         try { local = JSON.parse(localStorage.getItem('gestao-ugc:v1') || 'null'); } catch { /* sem dados locais */ }
@@ -50,4 +80,5 @@
 
   UI.render = render;
   UI.recarregar = recarregar;
+  UI.abrirCopiaOffline = abrirCopiaOffline; // usado nos testes
 })(window.UI);

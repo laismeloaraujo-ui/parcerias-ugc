@@ -47,6 +47,13 @@ Dá para registrar vários recebimentos na mesma parceria (por exemplo, 50% ante
 - **Esqueceu a senha?** Na tela Entrar, toque em **Esqueci minha senha**. Chega um e-mail com um link: abra, toque no link e crie a senha nova. O link vale por pouco tempo e só uma vez.
 - **Trocar a senha:** em **Ajustes → Trocar senha**.
 
+## Sem internet
+
+O app abre mesmo sem internet (por exemplo, no modo avião), mostrando os dados da última vez que você abriu com conexão. Aparece uma faixa amarela no topo avisando de quando são os dados.
+- Sem internet dá para **consultar** tudo, mas não dá para salvar, excluir nem restaurar backup.
+- Quando a internet volta, o app recarrega sozinho com os dados atualizados.
+- Se "Manter conectada" estiver desmarcado, essa cópia some quando o navegador fecha. Ao tocar em **Sair**, ela é apagada.
+
 ## Backup (opcional)
 
 Os dados já ficam guardados na nuvem. Se quiser uma cópia extra, use **Ajustes → Baixar backup** ou **Baixar planilha (.csv)**, que abre no Excel ou no Google Planilhas.

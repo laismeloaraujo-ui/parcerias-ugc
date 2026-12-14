@@ -9,6 +9,10 @@
    Para ligar o Supabase basta preencher js/config.js. As telas não mudam. */
 (function () {
   const CHAVE = 'gestao-ugc:v1';
+  const CHAVE_COPIA = 'gestao-ugc:copia-offline';
+  // Sem internet, o Supabase devolve "Failed to fetch": troca por uma mensagem clara.
+  const erroRede = (e) => (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(String((e && e.message) || e))
+    ? new Error('Sem internet. Nada foi alterado: tente de novo quando a conexão voltar.') : e);
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2));
   const agora = () => new Date().toISOString();
 
@@ -82,11 +86,26 @@
       if (error) throw error;
       return !!data.session; // true = já entrou; false = precisa confirmar o e-mail
     }
-    async sair() { await this.sb.auth.signOut(); }
+    async sair() { this.apagarCopia(); await this.sb.auth.signOut(); }
+
+    // Cópia dos dados no aparelho, para abrir sem internet (só leitura).
+    // "Manter conectada" desmarcado: a cópia fica só enquanto o navegador estiver aberto.
+    guardarCopia(d, email) {
+      try {
+        const ant = this.lerCopia();
+        const copia = JSON.stringify({ email: email || (ant && ant.email) || '', em: agora(), parcerias: d.parcerias, pagamentos: d.pagamentos });
+        const [usar, outro] = this.manterConectada() ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
+        usar.setItem(CHAVE_COPIA, copia); outro.removeItem(CHAVE_COPIA);
+      } catch { /* sem espaço ou sem armazenamento: segue sem cópia */ }
+    }
+    lerCopia() {
+      try { const s = sessionStorage.getItem(CHAVE_COPIA) || localStorage.getItem(CHAVE_COPIA); return s ? JSON.parse(s) : null; } catch { return null; }
+    }
+    apagarCopia() { try { localStorage.removeItem(CHAVE_COPIA); sessionStorage.removeItem(CHAVE_COPIA); } catch { /* sem armazenamento */ } }
     async usuaria() { const { data } = await this.sb.auth.getUser(); return data.user ? { email: data.user.email, id: data.user.id } : null; }
     async carregar() {
       const [a, b] = await Promise.all([this.sb.from('parcerias').select('*'), this.sb.from('pagamentos').select('*')]);
-      if (a.error) throw a.error; if (b.error) throw b.error;
+      if (a.error) throw erroRede(a.error); if (b.error) throw erroRede(b.error);
       const num = (x) => (x == null ? null : Number(x));
       return {
         parcerias: a.data.map((p) => ({ ...p, valor_produto: num(p.valor_produto), cache_contratado: num(p.cache_contratado) })),
@@ -100,16 +119,16 @@
       const reg = { ...resto, id: p.id || uid() };
       const recebimentos = pags.map((g) => ({ id: g.id || uid(), valor: g.valor, data: g.data || null, observacao: g.observacao || null }));
       const { data, error } = await this.sb.rpc('salvar_parceria', { p: reg, pags: recebimentos });
-      if (error) throw error;
+      if (error) throw erroRede(error);
       return data;
     }
-    async excluirParceria(id) { const r = await this.sb.from('parcerias').delete().eq('id', id); if (r.error) throw r.error; }
+    async excluirParceria(id) { const r = await this.sb.from('parcerias').delete().eq('id', id); if (r.error) throw erroRede(r.error); }
     // Restaurar backup / apagar tudo: tudo ou nada (função substituir_tudo, migração 001).
     async substituirTudo(d) {
       const P = (d.parcerias || []).map((p) => { const { origem, user_id, ...resto } = p; return { ...resto, observacoes: [p.observacoes, origem].filter(Boolean).join(' | ') || null }; });
       const G = (d.pagamentos || []).map((g) => ({ id: g.id, parceria_id: g.parceria_id, valor: g.valor, data: g.data || null, observacao: g.observacao || null, created_at: g.created_at || null }));
       const { error } = await this.sb.rpc('substituir_tudo', { d: { parcerias: P, pagamentos: G } });
-      if (error) throw error;
+      if (error) throw erroRede(error);
     }
   }
 

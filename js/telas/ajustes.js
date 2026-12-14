@@ -50,12 +50,14 @@
       try {
         const d = JSON.parse(await arq.text());
         if (!Array.isArray(d.parcerias) || !Array.isArray(d.pagamentos)) throw new Error('Arquivo não é um backup deste app.');
+        if (UI.somenteLeitura) { alert('Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.'); return; }
         if (!confirm(`Restaurar ${d.parcerias.length} parcerias e ${d.pagamentos.length} recebimentos?\n\nIsso substitui os ${UI.dados.parcerias.length} registros atuais.`)) return;
         await S.substituirTudo(d); await UI.recarregar(); aviso('Backup restaurado.'); UI.render();
       } catch (err) { alert('Não foi possível restaurar: ' + err.message); }
       e.target.value = '';
     });
     $('#apagar').addEventListener('click', async () => {
+      if (UI.somenteLeitura) { alert('Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.'); return; }
       if (!confirm('Apagar TODAS as parcerias e recebimentos? Não dá para desfazer (a não ser com um backup).')) return;
       try { await S.substituirTudo({ parcerias: [], pagamentos: [] }); await UI.recarregar(); aviso('Dados apagados.'); UI.render(); }
       catch (err) { alert('Não foi possível apagar. Nada foi alterado.\n\n' + err.message); }

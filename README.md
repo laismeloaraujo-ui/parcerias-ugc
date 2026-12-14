@@ -3,6 +3,11 @@
 App web (abre no celular e no computador) para controlar parcerias, cachês, permutas e entregas.
 
 - `index.html`: o app (abra pelo navegador)
+- `js/base.js` + `js/telas/*.js` + `js/app.js`: telas (uma por arquivo) e navegação · `js/calc.js`: cálculos · `js/store.js`: dados
+- `sw.js`: guarda o app no aparelho (abre sem internet)
+- `docs/4-AUDITORIA-E-PLANO.md`: auditoria e plano de evolução por fases
+- `supabase/migracoes/`: mudanças no banco, na ordem (rodar no SQL Editor)
+- `scripts/testar-banco.mjs`: testes do banco num Postgres local · `scripts/foto-telas.js` + `scripts/dados-exemplo.mjs`: teste das telas com dados fictícios em `localhost/?modo=local`
 - `docs/1-RECOMENDACAO.md`: comparação de ferramentas e recomendação
 - `docs/2-COMO-USAR.md`: instruções de uso
 - `docs/3-CONFERENCIA.md`: conferência dos números com a planilha e erros encontrados nela

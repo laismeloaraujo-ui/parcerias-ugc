@@ -124,11 +124,13 @@
     $$('[data-trocar]', j).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); abrirFormulario(UI.dados.parcerias.find((x) => x.id === a.dataset.trocar)); }));
     if ($('#duplicar', j)) $('#duplicar', j).addEventListener('click', () => abrirFormulario(p, { copia: true }));
     if ($('#excluir', j)) $('#excluir', j).addEventListener('click', async () => {
+      if (UI.somenteLeitura) { alert('Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.'); return; }
       if (!confirm(`Excluir a parceria com ${p.marca} e os recebimentos dela?`)) return;
       await S.excluirParceria(p.id); await UI.recarregar(); j.close(); aviso('Parceria excluída.'); UI.render();
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (UI.somenteLeitura) { alert('Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.'); return; }
       const formato = (f.querySelector('[name=formato]:checked') || {}).value || null;
       const marca = f.marca.value.trim();
       if (!marca) { alert('Preencha a marca.'); f.marca.focus(); return; }
