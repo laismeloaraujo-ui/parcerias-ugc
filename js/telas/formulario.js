@@ -128,6 +128,8 @@
             <label>Gravar<input type="date" data-c="${i}" data-k="gravacao_prevista" value="${c.gravacao_prevista ?? ''}"></label>
             <label>Entregar<input type="date" data-c="${i}" data-k="entrega_prevista" value="${c.entrega_prevista ?? ''}"></label>
             <label>Postar<input type="date" data-c="${i}" data-k="postagem_prevista" value="${c.postagem_prevista ?? ''}"></label>
+            ${UI.temFase2() ? `<label>Horário<input type="time" data-c="${i}" data-k="postagem_hora" value="${c.postagem_hora ? String(c.postagem_hora).slice(0, 5) : ''}"></label>
+            <label>Rede<select data-c="${i}" data-k="rede"><option value="">—</option>${[...new Set([...UI.REDES, c.rede].filter(Boolean))].map((r) => `<option ${c.rede === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>` : ''}
             <label>Postado em<input type="date" data-c="${i}" data-k="postado_em" value="${c.postado_em ?? ''}"></label>
           </div>
         </div>`).join('');

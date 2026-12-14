@@ -194,6 +194,40 @@ await t('backup NOVO restaura conteúdos e tarefas; "apagar tudo" limpa tudo', a
   igual(tf[0].parceria_id, PARC.id, 'tarefa continua ligada à parceria');
 });
 
+/* ---------- Fase 2: horário, rede e legenda (migração 003) ---------- */
+await t('conteúdo guarda horário, rede e legenda', async () => {
+  const [x] = await salvar3(ANA, { marca: 'Editorial', formato: 'paga', data_fechamento: '2026-12-01' }, [],
+    [{ tipo: 'video', etapa: 'aprovado', postagem_prevista: '2026-12-20', postagem_hora: '18:30', rede: 'Instagram', legenda: 'Legenda com "aspas" e emoji 🎉', ordem: 1 }]);
+  const [c] = await como(ANA, (q) => q('select postagem_hora::text h, rede, legenda from conteudos where parceria_id = $1', [x.id]));
+  igual([c.h, c.rede, c.legenda], ['18:30:00', 'Instagram', 'Legenda com "aspas" e emoji 🎉'], 'campos');
+  PARC.editorial = x.id;
+});
+await t('app antigo (sem os campos novos) salvando NÃO apaga horário, rede e legenda', async () => {
+  const [c] = await como(ANA, (q) => q('select id from conteudos where parceria_id = $1', [PARC.editorial]));
+  await salvar3(ANA, { id: PARC.editorial, marca: 'Editorial', formato: 'paga', data_fechamento: '2026-12-01' }, [],
+    [{ id: c.id, tipo: 'video', etapa: 'postado', postado_em: '2026-12-20', ordem: 1 }]);
+  const [d] = await como(ANA, (q) => q('select etapa, postagem_hora::text h, rede, legenda from conteudos where id = $1', [c.id]));
+  igual([d.etapa, d.h, d.rede, d.legenda], ['postado', '18:30:00', 'Instagram', 'Legenda com "aspas" e emoji 🎉'], 'mantidos');
+});
+await t('app novo pode apagar a legenda de propósito', async () => {
+  const [c] = await como(ANA, (q) => q('select id from conteudos where parceria_id = $1', [PARC.editorial]));
+  await salvar3(ANA, { id: PARC.editorial, marca: 'Editorial', formato: 'paga', data_fechamento: '2026-12-01' }, [],
+    [{ id: c.id, tipo: 'video', etapa: 'postado', postado_em: '2026-12-20', ordem: 1, legenda: null, rede: 'TikTok', postagem_hora: null }]);
+  const [d] = await como(ANA, (q) => q('select postagem_hora, rede, legenda from conteudos where id = $1', [c.id]));
+  igual([d.postagem_hora, d.rede, d.legenda], [null, 'TikTok', null], 'apagados');
+});
+await t('backup com legenda volta igual ao restaurar', async () => {
+  const [c] = await como(ANA, (q) => q('select id from conteudos where parceria_id = $1', [PARC.editorial]));
+  await salvar3(ANA, { id: PARC.editorial, marca: 'Editorial', formato: 'paga', data_fechamento: '2026-12-01' }, [],
+    [{ id: c.id, tipo: 'video', etapa: 'aprovado', ordem: 1, legenda: 'volta?', rede: 'Instagram', postagem_hora: '09:00' }]);
+  const pega = (tb) => como(ANA, (q) => q(`select * from ${tb}`));
+  const backup = { parcerias: await pega('parcerias'), pagamentos: await pega('pagamentos'), conteudos: await pega('conteudos'), tarefas: await pega('tarefas') };
+  await como(ANA, (q) => q('select substituir_tudo($1)', [JSON.stringify(backup)]));
+  const [d] = await como(ANA, (q) => q('select postagem_hora::text h, rede, legenda from conteudos where id = $1', [c.id]));
+  igual([d.h, d.rede, d.legenda], ['09:00:00', 'Instagram', 'volta?'], 'restaurado');
+  await como(ANA, (q) => q('delete from parcerias where id = $1', [PARC.editorial]));
+});
+
 await t('restaurar o backup real da planilha (contagens batem)', async () => {
   let dados;
   try { dados = JSON.parse(readFileSync(process.env.BACKUP_JSON, 'utf8')); } catch { console.log('        (pulado: defina BACKUP_JSON)'); return; }

@@ -136,6 +136,54 @@ t('produção por etapa: conta só conteúdos de parcerias ativas', () => {
   igual(pr.etapas.reduce((s, e) => s + e.itens.length, 0), 2, 'conteúdos');
 });
 
+console.log('Fase 2: funil, editorial e finanças');
+t('rótulo do conteúdo funciona com cópia do item', () => {
+  const todos = [{ id: 'x1', parceria_id: 'p', tipo: 'video' }, { id: 'x2', parceria_id: 'p', tipo: 'video' }];
+  igual(C.rotuloConteudo({ ...todos[1] }, todos), 'Vídeo 2', 'cópia');
+  igual(C.rotuloConteudo(todos[0], todos), 'Vídeo 1', 'original');
+});
+t('mudar etapa: para trás tira a data de postado; para postado coloca hoje', () => {
+  const p = base.parcerias[2]; const conts = base.conteudos.filter((c) => c.parceria_id === 'c');
+  const r1 = C.acaoMudarEtapa(p, conts, 'c2', 'postado', HOJE);
+  igual([r1.conts[1].etapa, r1.conts[1].postado_em], ['postado', HOJE], 'postado');
+  const r2 = C.acaoMudarEtapa(r1.p, r1.conts, 'c2', 'ajustes', HOJE);
+  igual([r2.conts[1].etapa, r2.conts[1].postado_em], ['ajustes', null], 'voltou');
+  igual(C.acaoMudarEtapa(p, conts, 'c1', 'inventada', HOJE).conts, conts, 'etapa inválida não muda nada');
+});
+t('editorial: só postagens de parcerias ativas, em ordem de data e hora', () => {
+  const d = { ...base, conteudos: [...base.conteudos,
+    { id: 'c4', parceria_id: 'c', tipo: 'story', etapa: 'aprovado', postagem_prevista: '2026-12-15', postagem_hora: '09:00:00' },
+    { id: 'c5', parceria_id: 'd', tipo: 'video', etapa: 'aprovado', postagem_prevista: '2026-12-15' }] };
+  const ed = C.editorial(d, '2026-12-01', '2026-12-31');
+  igual(ed.map((x) => [x.c.id, x.hora]), [['c4', '09:00'], ['c2', null]], 'ordem e filtro');
+});
+t('finanças: previsão divide o a receber sem sobra (atrasado + meses + depois + sem data)', () => {
+  const d = { ...base, parcerias: [...base.parcerias,
+    P({ id: 'f', cache_contratado: 700, pagamento_previsto: '2027-02-10' }),
+    P({ id: 'g', cache_contratado: 300, pagamento_previsto: '2028-01-01' }),
+    P({ id: 'h', cache_contratado: 250 })] };
+  const f = C.financas(d, { tipo: 'tudo' }, HOJE);
+  const tudo = C.resumo(d.parcerias, d.pagamentos, { tipo: 'tudo' }).financeiro.cachesPendentes;
+  igual(f.previsao.total, tudo, 'soma = cachês pendentes');
+  igual(f.previsao.atrasado.itens.map((x) => x.p.id), ['a'], 'atrasado');
+  igual(f.previsao.meses.find((m) => m.mes === '2027-02').total, 700, 'fevereiro');
+  igual(f.previsao.depois.total, 300, 'depois dos 6 meses');
+  igual(f.previsao.semData.itens.map((x) => x.p.id).sort(), ['c', 'h'], 'sem data');
+  igual(f.previsao.meses.length, 6, '6 meses');
+});
+t('finanças: por marca e por plataforma somam igual ao total do período', () => {
+  for (const per of [DEZ, { tipo: 'tudo' }]) {
+    const f = C.financas(base, per, HOJE); const x = f.resumo.financeiro;
+    for (const grupo of [f.porMarca, f.porPlataforma]) {
+      igual(soma(grupo, (e) => e.recebido), x.recebidoDinheiro, 'recebido');
+      igual(soma(grupo, (e) => e.contratado), x.cachesFechados, 'contratado');
+      igual(soma(grupo, (e) => e.aReceber), x.cachesPendentes, 'a receber');
+      igual(soma(grupo, (e) => e.permuta), x.recebidoPermuta, 'permuta');
+    }
+    igual(soma(f.extratoPorMes, (m) => m.total), x.recebidoDinheiro, 'extrato');
+  }
+});
+
 // ---------- dados reais ----------
 const arqBackup = process.argv[2];
 if (arqBackup) {
@@ -163,6 +211,16 @@ if (arqBackup) {
     igual(new Set(p.map((x) => x.chave)).size, p.length, 'repetida');
     const ev = C.agenda(d, '2020-01-01', '2030-12-31');
     igual(ev.filter((e) => e.tipo === 'pagamento' && e.feito).length, d.pagamentos.length, 'cada recebimento aparece uma vez');
+  });
+  t('finanças com os dados reais: previsão e agrupamentos batem em todos os períodos', () => {
+    const tudo = C.resumo(d.parcerias, d.pagamentos, { tipo: 'tudo' }).financeiro.cachesPendentes;
+    igual(C.financas(d, { tipo: 'tudo' }, HOJE).previsao.total, tudo, 'previsão');
+    for (const per of periodos) {
+      const f = C.financas(d, per, HOJE); const x = f.resumo.financeiro;
+      igual(soma(f.porMarca, (e) => e.recebido), x.recebidoDinheiro, 'marca ' + JSON.stringify(per));
+      igual(soma(f.porPlataforma, (e) => e.contratado), x.cachesFechados, 'plataforma ' + JSON.stringify(per));
+      igual(soma(f.extratoPorMes, (m) => m.total), x.recebidoDinheiro, 'extrato ' + JSON.stringify(per));
+    }
   });
   const arqAntigo = process.argv[3];
   if (arqAntigo) {

@@ -33,7 +33,9 @@ for (const p of parcerias.filter((x, i) => i % 3 !== 2 && !['Finalizada', 'Cance
     const e = etapas[(nc * 3) % etapas.length];
     conteudos.push({ id: id(5000 + nc), parceria_id: p.id, tipo: v === 2 ? 'story' : 'video', titulo: null, etapa: e, ordem: v + 1,
       gravacao_prevista: dia(12, 8 + (nc % 12)), entrega_prevista: dia(12, 12 + (nc % 14)), postagem_prevista: nc % 2 ? dia(12, 15 + (nc % 13)) : null,
-      postado_em: e === 'postado' ? dia(12, 10 + (nc % 4)) : null, link: null, observacoes: null });
+      postado_em: e === 'postado' ? dia(12, 10 + (nc % 4)) : null, link: null, observacoes: null,
+      postagem_hora: nc % 3 ? ['09:00', '12:30', '18:00', '20:15'][nc % 4] : null, rede: nc % 4 ? ['Instagram', 'TikTok'][nc % 2] : null,
+      legenda: nc % 2 ? `Legenda fictícia ${nc}: rotina com o produto, link na bio. #publi` : null });
     nc++;
   }
 }

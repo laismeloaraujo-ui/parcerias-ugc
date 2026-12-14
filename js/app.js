@@ -8,8 +8,9 @@
     inicio: [UI.telaInicio, UI.ligarInicio], agenda: [UI.telaAgenda, UI.ligarAgenda], tarefas: [UI.telaTarefas, UI.ligarTarefas],
     painel: [UI.telaPainel], parcerias: [UI.telaParcerias, UI.ligarParcerias], relatorios: [UI.telaRelatorios],
     ajustes: [UI.telaAjustes, UI.ligarAjustes], mais: [UI.telaMais],
+    producao: [UI.telaProducao, UI.ligarProducao], financas: [UI.telaFinancas, UI.ligarFinancas],
   };
-  const NO_MAIS = ['mais', 'painel', 'relatorios', 'ajustes']; // no celular, ficam dentro de "Mais"
+  const NO_MAIS = ['mais', 'producao', 'financas', 'painel', 'relatorios', 'ajustes']; // no celular, ficam dentro de "Mais"
   function render() {
     const [tela, ligar] = TELAS[UI.prefs.aba] || TELAS.inicio;
     const el = $('#conteudo'); el.innerHTML = tela();

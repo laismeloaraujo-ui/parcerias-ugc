@@ -165,7 +165,7 @@
       case 'gravacao': return [`Gravar ${cont.toLowerCase()}`, marca];
       case 'entrega-conteudo': return [`Entregar ${cont.toLowerCase()}`, marca];
       case 'entrega': return [e.feito ? 'Entrega feita' : 'Entrega prevista', marca];
-      case 'postagem': return [e.feito ? `${cont} postado` : `Postar ${cont.toLowerCase()}`, marca];
+      case 'postagem': return [e.feito ? `${cont} postado` : `Postar ${cont.toLowerCase()}`, [e.c.postagem_hora ? String(e.c.postagem_hora).slice(0, 5) : '', e.c.rede, marca].filter(Boolean).join(' · ')];
       case 'produto': return [e.feito ? 'Produto chegou' : 'Produto deve chegar', marca];
       case 'pagamento': return [e.feito ? `Recebido ${brl(e.valor)}` : `Previsto ${brl(e.valor)}`, marca + (e.feito ? '' : ' · previsão, não é faturamento')];
       case 'contrato': return ['Contrato fechado', marca];
@@ -300,6 +300,6 @@
     listaDoNumero(k.dataset.numero, k.dataset.numeroPeriodo ? JSON.parse(k.dataset.numeroPeriodo) : UI.prefs.periodo);
   });
 
-  Object.assign(UI, { temFase1, pagsDe, contsDe, executar, avisoDesfazer, acao, abrirRecebimento, htmlPendencia, htmlPendenciasAgrupadas,
+  Object.assign(UI, { temFase1, fotoParceria, pagsDe, contsDe, executar, avisoDesfazer, acao, abrirRecebimento, htmlPendencia, htmlPendenciasAgrupadas,
     htmlEvento, textoEvento, abrirLista, linhaParceria, listaDoNumero, abrirTarefa, SEM_INTERNET });
 })(window.UI);

@@ -40,6 +40,8 @@
     return `
       <div class="cabecalho-secao"><div><h2>Mais</h2></div></div>
       <div class="grade-mais">
+        <button type="button" class="kpi clicavel" data-ir="producao"><div class="val">Produção</div><div class="det">funil por etapa e calendário editorial</div></button>
+        <button type="button" class="kpi clicavel" data-ir="financas"><div class="val">Finanças</div><div class="det">previsão de caixa, extrato, marcas e plataformas</div></button>
         <button type="button" class="kpi clicavel" data-ir="painel"><div class="val">Painel</div><div class="det">números por mês, trimestre, semestre ou ano</div></button>
         <button type="button" class="kpi clicavel" data-ir="relatorios"><div class="val">Relatórios</div><div class="det">gráficos, marcas, plataformas e pendências</div></button>
         <button type="button" class="kpi clicavel" data-ir="ajustes"><div class="val">Ajustes</div><div class="det">backup, planilha, conta e senha</div></button>

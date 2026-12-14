@@ -141,11 +141,14 @@
       const tabelaFaltando = (e) => e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|Could not find the table/i.test(e.message));
       for (const r of [c, t]) if (r.error && !tabelaFaltando(r.error)) throw erroRede(r.error);
       this.temFase1 = !c.error && !t.error;
+      // Migração 003 (horário, rede e legenda nos conteúdos): confere se as colunas já existem.
+      if (this.temFase1) { const r3 = await this.sb.from('conteudos').select('legenda').limit(1); this.temFase2 = !r3.error; }
+      else this.temFase2 = false;
       const num = (x) => (x == null ? null : Number(x));
       return {
         parcerias: a.data.map((p) => ({ ...p, valor_produto: num(p.valor_produto), cache_contratado: num(p.cache_contratado) })),
         pagamentos: b.data.map((g) => ({ ...g, valor: num(g.valor) })),
-        conteudos: c.error ? [] : c.data,
+        conteudos: c.error ? [] : c.data.map((x) => ({ ...x, postagem_hora: x.postagem_hora ? x.postagem_hora.slice(0, 5) : null })),
         tarefas: t.error ? [] : t.data.map((x) => ({ ...x, hora: x.hora ? x.hora.slice(0, 5) : null })),
       };
     }
@@ -158,7 +161,8 @@
       const args = { p: reg, pags: recebimentos };
       if (conts) args.conts = conts.map((c) => ({ id: c.id || uid(), tipo: c.tipo, titulo: c.titulo || null, etapa: c.etapa,
         gravacao_prevista: c.gravacao_prevista || null, entrega_prevista: c.entrega_prevista || null, postagem_prevista: c.postagem_prevista || null,
-        postado_em: c.postado_em || null, link: c.link || null, observacoes: c.observacoes || null, ordem: c.ordem ?? null }));
+        postado_em: c.postado_em || null, link: c.link || null, observacoes: c.observacoes || null, ordem: c.ordem ?? null,
+        ...(this.temFase2 ? { postagem_hora: c.postagem_hora || null, rede: c.rede || null, legenda: c.legenda || null } : {}) }));
       const { data, error } = await this.sb.rpc('salvar_parceria', args);
       if (error) throw erroRede(error);
       return data;

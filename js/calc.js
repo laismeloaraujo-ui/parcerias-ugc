@@ -237,7 +237,9 @@
   const rotuloConteudo = (c, todos) => {
     if (c.titulo) return c.titulo;
     const mesmos = (todos || []).filter((x) => x.parceria_id === c.parceria_id && x.tipo === c.tipo);
-    const n = mesmos.length > 1 ? ' ' + (mesmos.indexOf(c) + 1) : '';
+    // Procura pelo id (o item pode ser uma cópia); sem id, pela posição na lista.
+    const i = c.id ? mesmos.findIndex((x) => x.id === c.id) : mesmos.indexOf(c);
+    const n = mesmos.length > 1 && i >= 0 ? ' ' + (i + 1) : '';
     return (TIPOS_CONTEUDO[c.tipo] || 'Conteúdo') + n;
   };
 
@@ -374,7 +376,77 @@
     return out;
   }
 
-  return { acaoProdutoChegou, acaoEntregue, acaoRecebi, acaoAvancarConteudo, statusPelosConteudos, conteudosDaQuantidade,
+  // Mudar o conteúdo para qualquer etapa (funil). Postado ganha a data de hoje; saindo de postado, a data some.
+  function acaoMudarEtapa(p, conts, idConteudo, etapa, hoje = hojeISO()) {
+    if (!NOME_ETAPA[etapa]) return { p, conts };
+    const novos = conts.map((c) => (c.id !== idConteudo ? c
+      : { ...c, etapa, postado_em: etapa === 'postado' ? (c.postado_em || hoje) : null }));
+    return { p: { ...p, status: statusPelosConteudos(p, novos) }, conts: novos };
+  }
+
+  /* ---------- calendário editorial: postagens (previstas e feitas) ---------- */
+  function editorial(d, inicio, fim) {
+    const porId = new Map((d.parcerias || []).map((p) => [p.id, p]));
+    const iv = { inicio, fim };
+    return (d.conteudos || []).map((c) => {
+      const p = porId.get(c.parceria_id);
+      const data = c.postado_em || c.postagem_prevista;
+      return p && ativa(p) && dentro(data, iv) ? { data, hora: c.postagem_hora ? String(c.postagem_hora).slice(0, 5) : null, postado: c.etapa === 'postado' || !!c.postado_em, c, p } : null;
+    }).filter(Boolean).sort((a, b) => a.data.localeCompare(b.data) || String(a.hora || '99').localeCompare(String(b.hora || '99')));
+  }
+
+  /* ---------- finanças ---------- */
+  // Tudo que é "a receber" em dinheiro é dividido sem sobra: atrasado + por mês previsto + sem data = cachês pendentes.
+  function financas(d, periodo, hoje = hojeISO(), mesesPrevisao = 6) {
+    const parcerias = d.parcerias || [], pagamentos = d.pagamentos || [];
+    const idx = indexarPagamentos(pagamentos);
+    const r = resumo(parcerias, pagamentos, periodo);
+    const comSaldo = parcerias.filter((p) => saldoDe(p, idx) > 0);
+    const item = (p) => ({ p, valor: saldoDe(p, idx) });
+    const atrasados = comSaldo.filter((p) => p.pagamento_previsto && p.pagamento_previsto < hoje).map(item);
+    const semData = comSaldo.filter((p) => !p.pagamento_previsto).map(item);
+    const futuros = comSaldo.filter((p) => p.pagamento_previsto && p.pagamento_previsto >= hoje).map(item);
+    const meses = []; let [a, m] = hoje.slice(0, 7).split('-').map(Number);
+    for (let i = 0; i < mesesPrevisao; i++) { const ym = `${a}-${pad(m)}`; meses.push({ mes: ym, rotulo: rotuloMes(ym), itens: futuros.filter((x) => x.p.pagamento_previsto.slice(0, 7) === ym) }); m++; if (m > 12) { m = 1; a++; } }
+    const ultimo = meses[meses.length - 1].mes;
+    const depois = futuros.filter((x) => x.p.pagamento_previsto.slice(0, 7) > ultimo);
+    const soma = (l) => r2(l.reduce((s, x) => s + x.valor, 0));
+    const previsao = {
+      atrasado: { itens: atrasados, total: soma(atrasados) },
+      meses: meses.map((x) => ({ ...x, total: soma(x.itens) })),
+      depois: { itens: depois, total: soma(depois) },
+      semData: { itens: semData, total: soma(semData) },
+    };
+    previsao.total = r2(previsao.atrasado.total + previsao.meses.reduce((s, x) => s + x.total, 0) + previsao.depois.total + previsao.semData.total);
+
+    // Por marca e por plataforma, no período: contratos pela data de fechamento, dinheiro pela data de entrada, permuta pela chegada.
+    function agrupar(chave, rotulo) {
+      const g = new Map();
+      const pega = (p) => { const k = chave(p); if (!g.has(k)) g.set(k, { nome: rotulo(p), contratado: 0, recebido: 0, aReceber: 0, permuta: 0, parcerias: 0 }); return g.get(k); };
+      for (const p of r.listas.comCache) { const e = pega(p); e.contratado += contratado(p); e.aReceber += saldoDe(p, idx); }
+      for (const p of r.listas.doPeriodo) pega(p).parcerias++;
+      for (const g2 of r.listas.recebimentos) if (g2.p) pega(g2.p).recebido += n0(g2.valor);
+      for (const p of r.listas.permutasRecebidas) pega(p).permuta += n0(p.valor_produto);
+      return [...g.values()].map((e) => ({ ...e, contratado: r2(e.contratado), recebido: r2(e.recebido), aReceber: r2(e.aReceber), permuta: r2(e.permuta) }))
+        .filter((e) => e.contratado || e.recebido || e.aReceber || e.permuta || e.parcerias)
+        .sort((x, y) => y.recebido - x.recebido || y.contratado - x.contratado || x.nome.localeCompare(y.nome));
+    }
+    const porMarca = agrupar((p) => chaveMarca(p.marca), (p) => String(p.marca).trim());
+    const porPlataforma = agrupar((p) => (p.plataforma || 'Não informada').trim().toUpperCase(), (p) => p.plataforma || 'Não informada');
+
+    // Extrato: cada recebimento do período, do mais novo ao mais antigo, agrupado por mês.
+    const extrato = [...r.listas.recebimentos].sort((x, y) => String(y.dataConta).localeCompare(String(x.dataConta)));
+    const extratoPorMes = [];
+    for (const g2 of extrato) {
+      const ym = String(g2.dataConta).slice(0, 7);
+      let grupo = extratoPorMes[extratoPorMes.length - 1];
+      if (!grupo || grupo.mes !== ym) { grupo = { mes: ym, rotulo: rotuloMes(ym), itens: [], total: 0 }; extratoPorMes.push(grupo); }
+      grupo.itens.push(g2); grupo.total = r2(grupo.total + n0(g2.valor));
+    }
+    return { resumo: r, previsao, porMarca, porPlataforma, extratoPorMes };
+  }
+
+  return { acaoMudarEtapa, editorial, financas, acaoProdutoChegou, acaoEntregue, acaoRecebi, acaoAvancarConteudo, statusPelosConteudos, conteudosDaQuantidade,
     ETAPAS, NOME_ETAPA, TIPOS_CONTEUDO, ordemEtapa, conteudoPronto, proximaEtapa, marcoConteudo, rotuloConteudo,
     pendencias, agenda, producaoPorEtapa, addDias, dataPagamento, dataPermuta,
     STATUS, STATUS_ENTREGUE, FORMATOS, intervalo, rotuloPeriodo, dentro, ativa, temCache, temProduto,

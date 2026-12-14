@@ -46,7 +46,7 @@
       ${UI.htmlPendenciasAgrupadas(pend, { limite: 6 })}
 
       ${UI.temFase1() ? `
-      <h3 class="secao-titulo">Produção por etapa</h3>
+      <h3 class="secao-titulo">Produção por etapa <a href="#" class="btn-texto" data-ir="producao">ver funil ›</a></h3>
       <div class="etapas">${prod.etapas.filter((e) => e.etapa !== 'postado').map((e) => `<button type="button" class="etapa-chip ${e.itens.length ? '' : 'vazia'}" data-etapa="${e.etapa}"><b class="num">${e.itens.length}</b>${esc(e.nome)}</button>`).join('')}</div>
       ${prod.semDetalhar.length ? `<button type="button" class="btn-texto" id="sem-detalhar">${prod.semDetalhar.length} parceria${prod.semDetalhar.length === 1 ? '' : 's'} em andamento com entregas ainda não detalhadas em conteúdos ›</button>` : ''}
 
