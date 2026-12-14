@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="256" r="246" fill="#702D3D"/><text x="256" y="342" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-weight="600" font-size="250" fill="#F8F5EF">L</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ícone "Meu Universo UGC": um planeta creme com anel terracota sobre oliva (paleta do portfólio).
+       Tudo fica dentro do círculo central de 80%, então serve também como ícone "maskable" (Android). -->
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6B7044"/>
+      <stop offset="1" stop-color="#4F5331"/>
+    </linearGradient>
+    <linearGradient id="planeta" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FBF7F0"/>
+      <stop offset="1" stop-color="#EBE1D0"/>
+    </linearGradient>
+    <clipPath id="frente"><rect x="0" y="268" width="512" height="244"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#fundo)"/>
+  <!-- planeta inclinado: anel de trás, planeta e a metade da frente do anel (recorte no mesmo ângulo) -->
+  <g transform="rotate(-18 256 268)">
+    <ellipse cx="256" cy="268" rx="178" ry="52" fill="none" stroke="#C08457" stroke-width="22"/>
+    <circle cx="256" cy="262" r="104" fill="url(#planeta)"/>
+    <path d="M186 222 q70 -24 140 0" fill="none" stroke="#DCDFC0" stroke-width="14" stroke-linecap="round"/>
+    <ellipse cx="256" cy="268" rx="178" ry="52" fill="none" stroke="#C08457" stroke-width="22" clip-path="url(#frente)"/>
+  </g>
+  <!-- estrelinhas -->
+  <path d="M376 118 l9 25 25 9 -25 9 -9 25 -9 -25 -25 -9 25 -9z" fill="#F4E3C4"/>
+  <path d="M138 372 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z" fill="#F4E3C4"/>
+  <circle cx="150" cy="150" r="7" fill="#F4E3C4"/>
+</svg>

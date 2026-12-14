@@ -42,7 +42,7 @@
         <section class="painel">
           <h3>Pagas × permutas</h3><p class="dica">Quantidade e valores fechados no período.</p>
           <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:6px 0 12px">
-            ${r.porFormato.filter((x) => x.qtd).map((x) => `<div title="${x.rotulo}: ${x.qtd}" style="flex:${x.qtd};background:${{ paga: 'var(--serie-cache)', permuta: 'var(--serie-permuta)', hibrida: '#C9A227' }[x.formato]}"></div>`).join('')}
+            ${r.porFormato.filter((x) => x.qtd).map((x) => `<div title="${x.rotulo}: ${x.qtd}" style="flex:${x.qtd};background:${{ paga: 'var(--serie-cache)', permuta: 'var(--serie-permuta)', hibrida: '#8A5A35' }[x.formato]}"></div>`).join('')}
           </div>
           <table class="mini-tabela"><thead><tr><th>Formato</th><th class="dir">Qtd.</th><th class="dir">%</th><th class="dir">Cachê</th><th class="dir">Produtos</th></tr></thead>
           <tbody>${r.porFormato.map((x) => `<tr><td>${etqFormato(x.formato)}</td><td class="dir num">${x.qtd}</td><td class="dir num">${Math.round((x.qtd / totFmt) * 100)}%</td><td class="dir num">${brl(x.cache)}</td><td class="dir num">${brl(x.produto)}</td></tr>`).join('')}
