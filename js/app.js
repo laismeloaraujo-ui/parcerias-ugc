@@ -347,7 +347,8 @@
     });
     $('#apagar').addEventListener('click', async () => {
       if (!confirm('Apagar TODAS as parcerias e recebimentos? Não dá para desfazer (a não ser com um backup).')) return;
-      await S.substituirTudo({ parcerias: [], pagamentos: [] }); await recarregar(); aviso('Dados apagados.'); render();
+      try { await S.substituirTudo({ parcerias: [], pagamentos: [] }); await recarregar(); aviso('Dados apagados.'); render(); }
+      catch (err) { alert('Não foi possível apagar. Nada foi alterado.\n\n' + err.message); }
     });
     if ($('#sair')) { S.usuaria().then((u) => { $('#conta-email').textContent = u ? `Conectada como ${u.email}` : ''; }); $('#sair').addEventListener('click', async () => { await S.sair(); location.reload(); }); $('#trocar-senha').addEventListener('click', telaNovaSenha); }
   }
@@ -552,12 +553,13 @@
   function telaLogin(mensagem) {
     esconderNavegacao();
     const manter = S.manterConectada ? S.manterConectada() : true;
+    const cadastro = !!(window.APP_CONFIG || {}).permitirCadastro;
     $('#conteudo').innerHTML = `<div class="login caixa-info"><h3>Entrar</h3>
       ${mensagem ? `<p style="color:var(--vinho);font-weight:600">${esc(mensagem)}</p>` : ''}
-      <p>Use seu e-mail e senha.</p><p style="font-size:13px">Primeira vez? Digite seu e-mail, crie uma senha (mínimo 8 caracteres) e toque em <b>Criar conta</b>.</p>
+      <p>Use seu e-mail e senha.</p>${cadastro ? '<p style="font-size:13px">Primeira vez? Digite seu e-mail, crie uma senha (mínimo 8 caracteres) e toque em <b>Criar conta</b>.</p>' : ''}
       <form class="form" id="f-login"><input name="email" type="email" placeholder="E-mail" required autocomplete="email"><input name="senha" type="password" placeholder="Senha" required autocomplete="current-password">
       <label class="check" style="flex-direction:row;align-items:center;gap:8px;margin:0 0 12px;color:var(--tinta)"><input type="checkbox" name="manter" ${manter ? 'checked' : ''} style="width:20px;height:20px;margin:0"> Manter conectada neste aparelho</label>
-      <div class="controles"><button class="btn btn-principal">Entrar</button><button type="button" class="btn" id="criar">Criar conta</button></div>
+      <div class="controles"><button class="btn btn-principal">Entrar</button>${cadastro ? '<button type="button" class="btn" id="criar">Criar conta</button>' : ''}</div>
       <button type="button" class="btn-texto" id="esqueci" style="margin-top:12px">Esqueci minha senha</button></form>
       <p style="font-size:12px;color:var(--tinta-3)">Desmarque "Manter conectada" em aparelhos que não são seus: assim a conta sai sozinha quando o navegador fechar.</p></div>`;
     const f = $('#f-login');
@@ -570,7 +572,7 @@
         alert(`Se existir uma conta com ${email}, vai chegar um e-mail com um link para criar uma senha nova.\n\nAbra o e-mail neste aparelho e toque no link. Olhe também no spam.`);
       } catch (err) { alert(traduzirErro(err)); }
     });
-    $('#criar').addEventListener('click', async () => {
+    if ($('#criar')) $('#criar').addEventListener('click', async () => {
       if (!f.email.value || f.senha.value.length < 8) { alert('Preencha o e-mail e uma senha com pelo menos 8 caracteres.'); return; }
       try {
         const entrou = await S.criarConta(f.email.value, f.senha.value);

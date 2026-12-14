@@ -6,4 +6,7 @@
 window.APP_CONFIG = {
   supabaseUrl: 'https://ooockaoyoliytpzxcwhv.supabase.co',
   supabaseAnonKey: 'sb_publishable_Xu5luZNjgy1ihqyzlZJXSA_LBj-ZKeS',
+  // Botão "Criar conta" na tela de entrar. Fica desligado até o app virar SaaS.
+  // Para valer de verdade, desligue também no Supabase: Authentication > Sign In / Providers > "Allow new users to sign up".
+  permitirCadastro: false,
 };

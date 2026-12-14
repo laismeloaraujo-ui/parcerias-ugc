@@ -41,9 +41,9 @@
     async substituirTudo(d) { this._gravar({ parcerias: d.parcerias || [], pagamentos: d.pagamentos || [] }); }
   }
 
-  /* Pronto para a etapa 2/3. Ainda NÃO testado: só funciona depois de criar o
-     projeto no Supabase e rodar supabase/schema.sql. O banco garante (RLS) que
-     cada usuária só lê e grava as próprias linhas. */
+  /* Nuvem (Supabase). Precisa de supabase/schema.sql + supabase/migracoes/*.sql.
+     O banco garante (RLS) que cada usuária só lê e grava as próprias linhas.
+     Testes do banco: scripts/testar-banco.mjs. */
   class SupabaseStore {
     constructor(url, chave) { this.modo = 'nuvem'; this.url = url; this.chave = chave; this.sb = null; }
     async iniciar() {
@@ -93,28 +93,23 @@
         pagamentos: b.data.map((g) => ({ ...g, valor: num(g.valor) })),
       };
     }
+    // Parceria + recebimentos numa única operação no banco (função salvar_parceria,
+    // migração 001): se algo falhar, nada muda. As regras RLS continuam valendo.
     async salvarParceria(p, pags) {
-      const u = await this.usuaria();
-      const { origem, created_at, ...resto } = p;
-      const reg = { ...resto, id: p.id || uid(), user_id: u.id, updated_at: agora() };
-      if (created_at) reg.created_at = created_at;
-      let r = await this.sb.from('parcerias').upsert(reg); if (r.error) throw r.error;
-      r = await this.sb.from('pagamentos').delete().eq('parceria_id', reg.id); if (r.error) throw r.error;
-      if (pags.length) {
-        r = await this.sb.from('pagamentos').insert(pags.map((g) => ({ id: g.id || uid(), user_id: u.id, parceria_id: reg.id, valor: g.valor, data: g.data || null, observacao: g.observacao || null })));
-        if (r.error) throw r.error;
-      }
-      return reg;
+      const { origem, user_id, updated_at, ...resto } = p;
+      const reg = { ...resto, id: p.id || uid() };
+      const recebimentos = pags.map((g) => ({ id: g.id || uid(), valor: g.valor, data: g.data || null, observacao: g.observacao || null }));
+      const { data, error } = await this.sb.rpc('salvar_parceria', { p: reg, pags: recebimentos });
+      if (error) throw error;
+      return data;
     }
     async excluirParceria(id) { const r = await this.sb.from('parcerias').delete().eq('id', id); if (r.error) throw r.error; }
+    // Restaurar backup / apagar tudo: tudo ou nada (função substituir_tudo, migração 001).
     async substituirTudo(d) {
-      const u = await this.usuaria();
-      await this.sb.from('pagamentos').delete().eq('user_id', u.id);
-      await this.sb.from('parcerias').delete().eq('user_id', u.id);
-      const P = (d.parcerias || []).map((p) => { const { origem, ...resto } = p; return { ...resto, observacoes: [p.observacoes, origem].filter(Boolean).join(' | ') || null, user_id: u.id }; });
-      const G = (d.pagamentos || []).map((g) => ({ id: g.id, parceria_id: g.parceria_id, valor: g.valor, data: g.data || null, observacao: g.observacao || null, user_id: u.id }));
-      let r = await this.sb.from('parcerias').insert(P); if (r.error) throw r.error;
-      if (G.length) { r = await this.sb.from('pagamentos').insert(G); if (r.error) throw r.error; }
+      const P = (d.parcerias || []).map((p) => { const { origem, user_id, ...resto } = p; return { ...resto, observacoes: [p.observacoes, origem].filter(Boolean).join(' | ') || null }; });
+      const G = (d.pagamentos || []).map((g) => ({ id: g.id, parceria_id: g.parceria_id, valor: g.valor, data: g.data || null, observacao: g.observacao || null, created_at: g.created_at || null }));
+      const { error } = await this.sb.rpc('substituir_tudo', { d: { parcerias: P, pagamentos: G } });
+      if (error) throw error;
     }
   }
 
