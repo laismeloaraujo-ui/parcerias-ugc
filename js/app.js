@@ -9,8 +9,9 @@
     painel: [UI.telaPainel], parcerias: [UI.telaParcerias, UI.ligarParcerias], relatorios: [UI.telaRelatorios],
     ajustes: [UI.telaAjustes, UI.ligarAjustes], mais: [UI.telaMais],
     producao: [UI.telaProducao, UI.ligarProducao], financas: [UI.telaFinancas, UI.ligarFinancas],
+    marcas: [UI.telaMarcas, UI.ligarMarcas], biblioteca: [UI.telaBiblioteca, UI.ligarBiblioteca], direitos: [UI.telaDireitos, UI.ligarDireitos],
   };
-  const NO_MAIS = ['mais', 'producao', 'financas', 'painel', 'relatorios', 'ajustes']; // no celular, ficam dentro de "Mais"
+  const NO_MAIS = ['mais', 'producao', 'financas', 'marcas', 'biblioteca', 'direitos', 'painel', 'relatorios', 'ajustes']; // no celular, ficam dentro de "Mais"
   function render() {
     const [tela, ligar] = TELAS[UI.prefs.aba] || TELAS.inicio;
     const el = $('#conteudo'); el.innerHTML = tela();

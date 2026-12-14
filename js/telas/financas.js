@@ -3,7 +3,8 @@
    Regras: faturamento = só dinheiro que entrou; previsão nunca vira faturamento; permuta não é dinheiro. */
 (function (UI) {
   const C = window.Calc;
-  const { $, $$, esc, brl, dataBR, htmlPeriodo } = UI;
+  const S = window.Store;
+  const { $, $$, esc, brl, dataBR, htmlPeriodo, numCampo } = UI;
 
   const calcular = () => C.financas(UI.dados, UI.prefs.periodo, C.hojeISO());
 
@@ -69,6 +70,8 @@
             </details>`).join('') : '<div class="vazio">Nenhum recebimento neste período.</div>'}
         </section>
 
+        ${UI.temFase3() ? htmlNotas() : ''}
+
         <section class="painel largo">
           <h3>Por marca</h3><p class="dica">Recebido pela data de entrada, contratado pela data de fechamento, permuta pela chegada. Toque numa marca para ver as parcerias.</p>
           ${tabelaGrupo(f.porMarca, 'Marca', 'marca')}
@@ -79,6 +82,76 @@
         </section>
       </div>`;
   }
+
+  /* ---------- notas fiscais (não mudam nenhum número de faturamento) ---------- */
+  function htmlNotas() {
+    const per = UI.prefs.periodo; const iv = C.intervalo(per);
+    const sem = C.campanhasSemNota(UI.dados).filter((x) => C.dentro(x.ultimaEntrada, iv));
+    const notas = C.notasDoPeriodo(UI.dados, per);
+    const totNotas = notas.reduce((t, x) => t + (x.n.valor || 0), 0);
+    const linhaSem = (x) => `<div class="pend completar"><button type="button" class="pend-tx" data-acao="abrir" data-id="${x.p.id}"><span class="ic" aria-hidden="true">NF</span><span><b>${esc(x.p.marca)}</b><span>${brl(x.recebido)} recebido · última entrada ${dataBR(x.ultimaEntrada)}</span></span></button>
+        <button type="button" class="btn btn-acao" data-nova-nota="${x.p.id}">Registrar nota</button></div>`;
+    return `<section class="painel largo">
+        <h3>Notas fiscais</h3><p class="dica">Só para controle: notas não mudam nenhum número de faturamento.</p>
+        <div class="nf-grade">
+          <div><h4 class="nf-tit">Recebido e ainda sem nota <span class="cont">${sem.length}</span></h4>
+            ${sem.length ? `<div class="lista-pend">${sem.slice(0, 8).map(linhaSem).join('')}</div>${sem.length > 8 ? `<details class="ver-mais"><summary>Ver mais ${sem.length - 8}</summary><div class="lista-pend">${sem.slice(8).map(linhaSem).join('')}</div></details>` : ''}`
+              : '<p class="nota">Nenhuma campanha com dinheiro recebido sem nota neste período.</p>'}</div>
+          <div><h4 class="nf-tit">Notas emitidas no período <span class="cont">${notas.length}</span>${notas.length ? ` · ${brl(totNotas)}` : ''}</h4>
+            ${notas.length ? `<div class="lista-pend">${notas.map(({ n, p }) => `<button type="button" class="item-lista" data-nota="${n.id}"><span><b>${esc(p ? p.marca : '—')}${n.numero ? ' · NF ' + esc(n.numero) : ''}</b><small>emitida em ${dataBR(n.data_emissao)}</small></span><span class="num">${n.valor != null ? brl(n.valor) : ''}</span></button>`).join('')}</div>`
+              : '<p class="nota">Nenhuma nota registrada neste período.</p>'}</div>
+        </div>
+      </section>`;
+  }
+  function abrirNota(n, parceriaId) {
+    const x = n ? { ...n } : { parceria_id: parceriaId, data_emissao: C.hojeISO() };
+    const p = UI.dados.parcerias.find((y) => y.id === x.parceria_id);
+    if (!n && p) { const idx = C.indexarPagamentos(UI.dados.pagamentos); x.valor = C.recebidoDe(p, idx) || null; }
+    const j = $('#janela');
+    j.innerHTML = `
+      <form class="form form-curto" novalidate>
+        <div class="form-topo"><h2>${n ? 'Nota fiscal' : 'Registrar nota'} · ${esc(p ? p.marca : '')}</h2><button type="button" class="fechar" data-fechar aria-label="Fechar">×</button></div>
+        <div class="form-corpo">
+          <div class="linha-campos" style="margin-top:10px">
+            <label>Número<input name="numero" value="${esc(x.numero ?? '')}"></label>
+            <label>Data de emissão<input type="date" name="data_emissao" value="${x.data_emissao ?? ''}"></label>
+            <label>Valor (R$)<input type="number" step="0.01" min="0" inputmode="decimal" name="valor" value="${x.valor ?? ''}"></label>
+          </div>
+          <label>Link (PDF da nota)<input type="url" name="link" value="${esc(x.link ?? '')}" placeholder="https://"></label>
+          <label>Observação<input name="observacao" value="${esc(x.observacao ?? '')}"></label>
+          <p class="nota">Só para controle: a nota não muda o faturamento (ele conta pelo dinheiro que entrou).</p>
+        </div>
+        <div class="form-rodape">
+          <div>${n ? '<button type="button" class="btn btn-perigo" id="nf-excluir">Excluir</button>' : ''}</div>
+          <div class="dir">${x.link ? `<a class="btn" href="${esc(x.link)}" target="_blank" rel="noopener">Abrir PDF</a>` : ''}<button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn btn-principal">Salvar</button></div>
+        </div>
+      </form>`;
+    const f = $('form', j);
+    $$('[data-fechar]', j).forEach((b) => b.addEventListener('click', () => j.close()));
+    if ($('#nf-excluir', j)) $('#nf-excluir', j).addEventListener('click', async () => {
+      if (!confirm('Excluir esta nota fiscal do controle?')) return;
+      j.close(); await UI.executar(() => S.excluirItem('notas_fiscais', n.id), 'Nota excluída.');
+    });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const reg = { ...x, numero: f.numero.value.trim() || null, data_emissao: f.data_emissao.value || null, valor: numCampo(f.valor.value),
+        link: f.link.value.trim() || null, observacao: f.observacao.value.trim() || null };
+      j.close(); await UI.executar(() => S.salvarItem('notas_fiscais', reg), n ? 'Nota salva.' : 'Nota registrada.');
+    });
+    if (!j.open) j.showModal();
+  }
+  function abrirNotasDaParceria(pid) {
+    const p = UI.dados.parcerias.find((x) => x.id === pid);
+    const l = (UI.dados.notas_fiscais || []).filter((n) => n.parceria_id === pid).sort((a, b) => String(b.data_emissao).localeCompare(String(a.data_emissao)));
+    UI.abrirLista(`Notas fiscais · ${p.marca}`, 'Só para controle: notas não mudam o faturamento.',
+      `<button type="button" class="btn" data-nova-nota="${pid}" style="margin-bottom:8px">+ Nota fiscal</button>`
+      + (l.map((n) => `<button type="button" class="item-lista" data-nota="${n.id}"><span><b>${n.numero ? 'NF ' + esc(n.numero) : 'Nota sem número'}</b><small>emitida em ${dataBR(n.data_emissao)}</small></span><span class="num">${n.valor != null ? brl(n.valor) : ''}</span></button>`).join('') || '<p class="nota">Nenhuma nota registrada.</p>'));
+  }
+  document.addEventListener('click', (e) => {
+    const nv = e.target.closest('[data-nova-nota]'); if (nv) { abrirNota(null, nv.dataset.novaNota); return; }
+    const nt = e.target.closest('[data-nota]');
+    if (nt) { const n = (UI.dados.notas_fiscais || []).find((x) => x.id === nt.dataset.nota); if (n) abrirNota(n); }
+  });
 
   function baixarCSV(f) {
     const linhas = [['Data', 'Marca', 'Valor', 'Observação']];
@@ -115,5 +188,5 @@
     const csv = $('#fin-csv'); if (csv) csv.addEventListener('click', () => baixarCSV(calcular()));
   }
 
-  Object.assign(UI, { telaFinancas, ligarFinancas });
+  Object.assign(UI, { telaFinancas, ligarFinancas, abrirNota, abrirNotasDaParceria });
 })(window.UI);

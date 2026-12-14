@@ -42,4 +42,28 @@ for (const p of parcerias.filter((x, i) => i % 3 !== 2 && !['Finalizada', 'Cance
 const titulos = ['Enviar nota fiscal', 'Responder briefing', 'Comprar fundo para gravação', 'Cobrar pagamento', 'Mandar roteiro para aprovação', 'Separar looks'];
 titulos.forEach((t, i) => tarefas.push({ id: id(8000 + i), titulo: t, data: i === 5 ? null : dia(12, 11 + i * 2), hora: i % 2 ? '10:00' : null,
   parceria_id: i < 3 ? parcerias[i * 4].id : null, feita: i === 0, feita_em: i === 0 ? '2026-12-11T15:00:00.000Z' : null, observacoes: null }));
-console.log(JSON.stringify({ parcerias, pagamentos, conteudos, tarefas }));
+// Fase 3 (fictício): marcas viram cadastro no app; aqui só conversas, direitos, notas e biblioteca.
+// As marcas são criadas pelo próprio app a partir das parcerias; as que só estão em negociação vêm aqui.
+const mIds = Object.fromEntries(marcas.map((m, i) => [m, id(9000 + i)]));
+const marcasCad = [...marcas.map((m) => ({ id: mIds[m], nome: m, etapa: 'parceira', contatos: [{ nome: 'Contato ' + m.split(' ')[1], cargo: 'Marketing', email: 'contato@exemplo.com', telefone: '' }] })),
+  { id: id(9100), nome: 'Ilha Verde', etapa: 'negociando', segmento: 'skincare', contatos: [] },
+  { id: id(9101), nome: 'Jardim Azul', etapa: 'prospectar', segmento: 'casa', contatos: [] },
+  { id: id(9102), nome: 'Kiwi Kids', etapa: 'sem_retorno', contatos: [] }];
+parcerias.forEach((p) => { p.marca_id = mIds[p.marca]; });
+const interacoes = [
+  { id: id(9200), marca_id: id(9100), data: dia(12, 2), tipo: 'email', resumo: 'Mandei mídia kit e proposta de 2 vídeos', valor_proposto: 900, followup: dia(12, 10), followup_feito: false },
+  { id: id(9201), marca_id: id(9100), data: dia(11, 20), tipo: 'instagram', resumo: 'Marca respondeu o direct pedindo valores', valor_proposto: null, followup: null, followup_feito: false },
+  { id: id(9202), marca_id: id(9101), data: dia(12, 12), tipo: 'whatsapp', resumo: 'Primeiro contato com a agência', valor_proposto: null, followup: dia(12, 16), followup_feito: false },
+  { id: id(9203), marca_id: mIds['Casa Lume'], data: dia(12, 5), tipo: 'reuniao', resumo: 'Call sobre campanha de verão', valor_proposto: 1500, followup: dia(12, 18), followup_feito: false }];
+const pagas = parcerias.filter((p) => p.formato !== 'permuta' && p.status !== 'Cancelada');
+const direitos_uso = [
+  { id: id(9300), parceria_id: pagas[0].id, conteudo_id: null, tipo: 'anuncio', descricao: 'Meta Ads', inicio: dia(9, 1), fim: dia(12, 1), valor: 300, renovacao_de: null, encerrado: false },
+  { id: id(9301), parceria_id: pagas[1].id, conteudo_id: null, tipo: 'whitelisting', descricao: 'Anúncio pelo meu perfil', inicio: dia(11, 1), fim: dia(12, 28), valor: 450, renovacao_de: null, encerrado: false },
+  { id: id(9302), parceria_id: pagas[2].id, conteudo_id: null, tipo: 'organico', descricao: 'Repost no perfil da marca', inicio: dia(10, 1), fim: null, valor: null, renovacao_de: null, encerrado: false },
+  { id: id(9303), parceria_id: pagas[3].id, conteudo_id: null, tipo: 'anuncio', descricao: 'TikTok Ads', inicio: dia(12, 1), fim: '2027-03-01', valor: 600, renovacao_de: null, encerrado: false }];
+const notas_fiscais = [{ id: id(9400), parceria_id: pagamentos[0].parceria_id, numero: '123', data_emissao: dia(12, 3), valor: pagamentos[0].valor, link: null, observacao: null }];
+const biblioteca = [
+  { id: id(9500), tipo: 'briefing', titulo: 'Briefing campanha de verão', marca_id: mIds['Casa Lume'], parceria_id: null, texto: 'Mostrar o produto na rotina da manhã. Tom leve, luz natural. Evitar falar de preço.', link: null },
+  { id: id(9501), tipo: 'legenda', titulo: 'Legenda padrão com cupom', marca_id: null, parceria_id: null, texto: 'Testei e amei! Use o cupom CUPOM10 para 10% off. #publi', link: null },
+  { id: id(9502), tipo: 'referencia', titulo: 'Referência de transição', marca_id: null, parceria_id: null, texto: null, link: 'https://exemplo.com/referencia' }];
+console.log(JSON.stringify({ parcerias, pagamentos, conteudos, tarefas, marcas: marcasCad, interacoes, direitos_uso, notas_fiscais, biblioteca }));

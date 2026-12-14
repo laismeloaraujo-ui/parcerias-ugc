@@ -403,3 +403,45 @@ button.kpi { font: inherit; color: inherit; text-align: left; width: 100%; }
   .ed-post { flex-wrap: wrap; padding-right: 0; }
   .ed-lado { flex-direction: row; padding: 0 12px 8px; width: 100%; justify-content: space-between; }
 }
+
+/* ---------- Fase 3: marcas, biblioteca, direitos, notas ---------- */
+.abas button { padding: 8px 12px; font-size: 14px; }
+.etapa-chip.sel { background: var(--vinho); border-color: var(--vinho); color: #fff; } .etapa-chip.sel b { color: #fff; }
+.mc-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
+.mc-card { display: flex; flex-direction: column; gap: 4px; text-align: left; background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 12px 14px; color: var(--tinta); }
+.mc-card:hover { border-color: var(--vinho); }
+.mc-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mc-topo b { font-size: 16px; }
+.mc-det { font-size: 13px; color: var(--tinta-2); }
+.mc-fu { font-size: 13px; color: var(--vinho); font-weight: 600; }
+.txt-atraso { color: var(--critico) !important; }
+.etq.mc-parceira { background: var(--ok-bg); color: var(--ok); }
+.etq.mc-negociando, .etq.mc-proposta { background: var(--alerta-bg); color: var(--alerta); }
+.etq.mc-em_contato { background: var(--azul-claro); color: #2A5C96; }
+.etq.mc-sem_retorno, .etq.mc-pausada { background: #EEE; color: #777; }
+.mc-dados { border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: var(--cartao); }
+.mc-dados summary { cursor: pointer; }
+.mc-contato { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1.1fr 36px; gap: 6px; margin-bottom: 6px; }
+.mc-contato .rm, .pend .rm { height: 36px; min-width: 36px; border: 1px solid var(--linha); border-radius: 10px; background: var(--cartao); color: var(--critico); }
+.mc-resumo { white-space: pre-wrap; }
+.mc-nova-conversa { background: #FBF8F3; border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; }
+.item-lista { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; color: var(--tinta); }
+.item-lista:hover { border-color: var(--vinho); }
+.item-lista > span:first-child { min-width: 0; display: flex; flex-direction: column; }
+.item-lista small { color: var(--tinta-2); font-size: 13px; }
+.bb-item { justify-content: flex-start; }
+.bb-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bb-trecho { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tinta-3) !important; }
+.bb-sigla { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--vinho-claro); color: var(--vinho); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.atalhos-parceria { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: -2px 0 8px; }
+.nf-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.nf-tit { font: 600 13px var(--texto); color: var(--tinta-2); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 8px; }
+.nf-tit .cont { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #F1ECE4; font-size: 11px; text-align: center; }
+label.check { display: flex; align-items: center; gap: 8px; flex-direction: row; }
+label.check input { width: auto; }
+@media (max-width: 760px) {
+  .mc-lista { grid-template-columns: 1fr; }
+  .mc-contato { grid-template-columns: 1fr 1fr 36px; }
+  .mc-contato input:nth-child(3), .mc-contato input:nth-child(4) { grid-column: span 1; }
+  .pend { flex-wrap: wrap; }
+}
