@@ -4,7 +4,7 @@
   const C = window.Calc;
   const { $, $$, esc, salvarPrefs } = UI;
 
-  const FILTROS = { tudo: null, producao: ['gravacao', 'entrega-conteudo', 'entrega', 'postagem'], dinheiro: ['pagamento', 'produto', 'contrato'], tarefas: ['tarefa'] };
+  const FILTROS = { tudo: null, producao: ['gravacao', 'entrega-conteudo', 'entrega', 'postagem'], dinheiro: ['pagamento', 'produto', 'contrato', 'direito'], tarefas: ['tarefa', 'followup'] };
   const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const pad = (n) => String(n).padStart(2, '0');
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -50,7 +50,7 @@
         const l = porDia.get(s) || [];
         cel += `<button type="button" class="ag-cel ${fora ? 'fora' : ''} ${s === C.hojeISO() ? 'hoje' : ''} ${s === p.agData ? 'sel' : ''}" data-dia="${s}" aria-label="${esc(nomeDia(s))}: ${l.length} itens">
           <span class="ag-num">${d.getDate()}</span>
-          <span class="ag-evs">${l.slice(0, 3).map((e) => { const [t] = UI.textoEvento(e); return `<i class="ev-chip ${evCls(e)}">${esc(t)}${e.p && e.tipo !== 'tarefa' ? ' · ' + esc(e.p.marca) : ''}</i>`; }).join('')}${l.length > 3 ? `<i class="ev-mais">+${l.length - 3}</i>` : ''}</span>
+          <span class="ag-evs">${l.slice(0, 3).map((e) => { const [t] = UI.textoEvento(e); return `<i class="ev-chip ${evCls(e)}">${esc(t)}${e.p && !['tarefa', 'followup'].includes(e.tipo) ? ' · ' + esc(e.p.marca) : ''}</i>`; }).join('')}${l.length > 3 ? `<i class="ev-mais">+${l.length - 3}</i>` : ''}</span>
         </button>`;
         d.setDate(d.getDate() + 1);
       }
@@ -76,7 +76,7 @@
             ${[['mes', 'Mês'], ['semana', 'Semana'], ['dia', 'Dia']].map(([v, t]) => `<button type="button" data-ag-vista="${v}" class="${p.agVista === v ? 'ativa' : ''}">${t}</button>`).join('')}
           </div>
           <select class="ctl" id="ag-filtro" aria-label="Mostrar">
-            ${[['tudo', 'Tudo'], ['producao', 'Produção'], ['dinheiro', 'Dinheiro e produtos'], ['tarefas', 'Só tarefas']].map(([v, t]) => `<option value="${v}" ${p.agFiltro === v ? 'selected' : ''}>${t}</option>`).join('')}
+            ${[['tudo', 'Tudo'], ['producao', 'Produção'], ['dinheiro', 'Dinheiro, produtos e direitos'], ['tarefas', 'Tarefas e follow-ups']].map(([v, t]) => `<option value="${v}" ${p.agFiltro === v ? 'selected' : ''}>${t}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -88,7 +88,7 @@
       </div>
       ${corpo}`;
   }
-  function evCls(e) { return ({ tarefa: 'ev-tarefa', gravacao: 'ev-prod', 'entrega-conteudo': 'ev-prod', entrega: 'ev-prod', postagem: 'ev-post', produto: 'ev-produto', pagamento: 'ev-dinheiro', contrato: 'ev-contrato' }[e.tipo] || '') + (e.feito ? ' feito' : ''); }
+  function evCls(e) { return ({ tarefa: 'ev-tarefa', gravacao: 'ev-prod', 'entrega-conteudo': 'ev-prod', entrega: 'ev-prod', postagem: 'ev-post', produto: 'ev-produto', pagamento: 'ev-dinheiro', contrato: 'ev-contrato', followup: 'ev-tarefa', direito: 'ev-contrato' }[e.tipo] || '') + (e.feito ? ' feito' : ''); }
   function resumoPeriodo(evs) {
     const n = (f) => evs.filter(f).length;
     const partes = [

@@ -7,6 +7,7 @@
 
   const SEM_INTERNET = 'Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.';
   const temFase1 = () => S.modo === 'local' || !!S.temFase1;
+  const temFase3 = () => S.modo === 'local' || !!S.temFase3;
   const pagsDe = (id) => UI.dados.pagamentos.filter((g) => g.parceria_id === id).map((g) => ({ ...g }));
   const contsDe = (id) => (UI.dados.conteudos || []).filter((c) => c.parceria_id === id)
     .sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || String(a.created_at || '').localeCompare(String(b.created_at || ''))).map((c) => ({ ...c }));
@@ -66,6 +67,15 @@
       const antes = { ...t };
       if (await executar(() => S.salvarTarefa({ ...t, feita: !t.feita, feita_em: t.feita ? null : new Date().toISOString() })))
         avisoDesfazer(t.feita ? 'Tarefa reaberta.' : 'Tarefa concluída.', () => S.salvarTarefa(antes));
+    } else if (tipo === 'followup') {
+      const i = (UI.dados.interacoes || []).find((x) => x.id === id); if (!i) return;
+      const antes = { ...i };
+      if (await executar(() => S.salvarItem('interacoes', { ...i, followup_feito: !i.followup_feito })))
+        avisoDesfazer(i.followup_feito ? 'Follow-up reaberto.' : 'Follow-up feito.', () => S.salvarItem('interacoes', antes));
+    } else if (tipo === 'marca') {
+      UI.abrirMarca(id);
+    } else if (tipo === 'direito') {
+      const dr = (UI.dados.direitos_uso || []).find((x) => x.id === id); if (dr) UI.abrirDireito(dr);
     } else if (tipo === 'abrir') {
       const p = parceria(id); if (p) UI.abrirFormulario(p);
     } else if (tipo === 'tarefa') {
@@ -107,7 +117,7 @@
   }
 
   /* ---------- linha de pendência (Início e Tarefas) ---------- */
-  const TEXTO_ACAO = { receber: 'Recebi', entregar: 'Entreguei', produto: 'Chegou', feita: 'Feita', abrir: 'Completar' };
+  const TEXTO_ACAO = { receber: 'Recebi', entregar: 'Entreguei', produto: 'Chegou', feita: 'Feita', abrir: 'Completar', followup: 'Feito', direito: 'Ver' };
   function htmlPendencia(x) {
     const quando = (d) => (d ? (d === C.hojeISO() ? 'hoje' : dataBR(d).slice(0, 5)) : '');
     let titulo, det, abrir, botao = TEXTO_ACAO[x.acao];
@@ -120,6 +130,14 @@
       titulo = x.p.marca; abrir = `data-acao="abrir" data-id="${x.p.id}"`;
       det = `${verbo} ${nome.toLowerCase()} · ${x.grupo === 'atrasado' ? 'era ' : ''}${quando(x.data)} · etapa: ${C.NOME_ETAPA[x.c.etapa]}`;
       const prox = C.proximaEtapa(x.c); botao = prox ? `→ ${C.NOME_ETAPA[prox]}` : null;
+    } else if (x.origem === 'followup') {
+      titulo = x.m ? x.m.nome : 'Follow-up'; abrir = x.m ? `data-acao="marca" data-id="${x.m.id}"` : '';
+      det = `Follow-up ${x.grupo === 'atrasado' ? 'era ' + dataBR(x.data) : quando(x.data)} · ${x.i.resumo}`;
+    } else if (x.origem === 'direito') {
+      titulo = x.p.marca; abrir = `data-acao="direito" data-id="${x.dr.id}"`;
+      const tipo = (C.TIPOS_DIREITO[x.dr.tipo] || 'Direito de uso').split(' (')[0];
+      det = x.status === 'sem_prazo' ? `Direito de uso (${tipo.toLowerCase()}): prazo não informado, confirme com a marca`
+        : x.status === 'vencido' ? `Direito de uso venceu em ${dataBR(x.data)}: renovar ou encerrar` : `Direito de uso vence ${quando(x.data)}`;
     } else if (x.origem === 'completar') {
       titulo = x.p.marca; abrir = `data-acao="abrir" data-id="${x.p.id}"`;
       det = 'Falta: ' + x.falta.join(', ');
@@ -132,7 +150,7 @@
     }
     const nivel = { atrasado: 'atrasado', hoje: 'hoje', semana: 'proximo', 'sem-data': 'sem-data', completar: 'completar' }[x.grupo];
     const ic = { atrasado: '!', hoje: '●', semana: '◷', 'sem-data': '?', completar: '✎' }[x.grupo];
-    const idAcao = x.origem === 'tarefa' ? x.t.id : x.origem === 'conteudo' ? x.c.id : x.p.id;
+    const idAcao = x.origem === 'tarefa' ? x.t.id : x.origem === 'conteudo' ? x.c.id : x.origem === 'followup' ? x.i.id : x.origem === 'direito' ? x.dr.id : x.p.id;
     return `<div class="pend ${nivel}">
       <button type="button" class="pend-tx" ${abrir}><span class="ic" aria-hidden="true">${ic}</span><span><b>${esc(titulo)}</b><span>${esc(det)}</span></span></button>
       ${botao && x.acao !== 'abrir' ? `<button type="button" class="btn btn-acao" data-acao="${x.acao}" data-id="${idAcao}">${esc(botao)}</button>` : ''}
@@ -156,6 +174,7 @@
   const TIPO_EVENTO = {
     tarefa: ['Tarefa', 'ev-tarefa'], gravacao: ['Gravar', 'ev-prod'], 'entrega-conteudo': ['Entregar', 'ev-prod'], entrega: ['Entrega', 'ev-prod'],
     postagem: ['Postar', 'ev-post'], produto: ['Produto', 'ev-produto'], pagamento: ['Pagamento', 'ev-dinheiro'], contrato: ['Contrato fechado', 'ev-contrato'],
+    followup: ['Follow-up', 'ev-tarefa'], direito: ['Direito de uso', 'ev-contrato'],
   };
   function textoEvento(e) {
     const marca = e.p ? e.p.marca : '';
@@ -169,12 +188,16 @@
       case 'produto': return [e.feito ? 'Produto chegou' : 'Produto deve chegar', marca];
       case 'pagamento': return [e.feito ? `Recebido ${brl(e.valor)}` : `Previsto ${brl(e.valor)}`, marca + (e.feito ? '' : ' · previsão, não é faturamento')];
       case 'contrato': return ['Contrato fechado', marca];
+      case 'followup': return [`Follow-up: ${e.m ? e.m.nome : ''}`, e.i.resumo];
+      case 'direito': return [e.feito ? 'Direito de uso (fim)' : 'Direito de uso vence', marca];
       default: return [e.tipo, marca];
     }
   }
   function acaoDoEvento(e) {
     if (e.feito) return null;
     if (e.tipo === 'tarefa') return ['feita', e.t.id, 'Feita'];
+    if (e.tipo === 'followup') return ['followup', e.i.id, 'Feito'];
+    if (e.tipo === 'direito') return ['direito', e.dr.id, 'Ver'];
     if (e.tipo === 'pagamento') return ['receber', e.p.id, 'Recebi'];
     if (e.tipo === 'produto') return ['produto', e.p.id, 'Chegou'];
     if (e.tipo === 'entrega') return ['entregar', e.p.id, 'Entreguei'];
@@ -183,7 +206,8 @@
   }
   function htmlEvento(e, { comData = false } = {}) {
     const [tit, det] = textoEvento(e); const [nome, cls] = TIPO_EVENTO[e.tipo] || ['', ''];
-    const abrir = e.tipo === 'tarefa' ? `data-acao="tarefa" data-id="${e.t.id}"` : e.p ? `data-acao="abrir" data-id="${e.p.id}"` : '';
+    const abrir = e.tipo === 'tarefa' ? `data-acao="tarefa" data-id="${e.t.id}"` : e.tipo === 'followup' && e.m ? `data-acao="marca" data-id="${e.m.id}"`
+      : e.tipo === 'direito' ? `data-acao="direito" data-id="${e.dr.id}"` : e.p ? `data-acao="abrir" data-id="${e.p.id}"` : '';
     const a = acaoDoEvento(e);
     const atrasado = !e.feito && e.data < C.hojeISO();
     return `<div class="evento ${cls} ${e.feito ? 'feito' : ''} ${atrasado ? 'atrasado' : ''}">
@@ -292,7 +316,7 @@
     const b = e.target.closest('[data-acao]'); if (!b) return;
     e.preventDefault();
     const j = $('#janela');
-    if (j.open && j.contains(b) && ['abrir', 'tarefa'].includes(b.dataset.acao)) j.close();
+    if (j.open && j.contains(b) && ['abrir', 'tarefa', 'marca', 'direito'].includes(b.dataset.acao)) j.close();
     acao(b.dataset.acao, b.dataset.id);
   });
   document.addEventListener('click', (e) => {
@@ -300,6 +324,6 @@
     listaDoNumero(k.dataset.numero, k.dataset.numeroPeriodo ? JSON.parse(k.dataset.numeroPeriodo) : UI.prefs.periodo);
   });
 
-  Object.assign(UI, { temFase1, fotoParceria, pagsDe, contsDe, executar, avisoDesfazer, acao, abrirRecebimento, htmlPendencia, htmlPendenciasAgrupadas,
+  Object.assign(UI, { temFase1, temFase3, fotoParceria, pagsDe, contsDe, executar, avisoDesfazer, acao, abrirRecebimento, htmlPendencia, htmlPendenciasAgrupadas,
     htmlEvento, textoEvento, abrirLista, linhaParceria, listaDoNumero, abrirTarefa, SEM_INTERNET });
 })(window.UI);

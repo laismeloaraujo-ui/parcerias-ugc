@@ -228,6 +228,97 @@ await t('backup com legenda volta igual ao restaurar', async () => {
   await como(ANA, (q) => q('delete from parcerias where id = $1', [PARC.editorial]));
 });
 
+/* ---------- Fase 3: marcas, conversas, direitos, notas e biblioteca (migração 004) ---------- */
+const CAROL = '33333333-3333-3333-3333-333333333333';
+await db.exec(`insert into auth.users values ('${CAROL}')`);
+const marcasDe = (uid) => como(uid, (q) => q('select id, nome, etapa from marcas order by nome'));
+await t('migração cria as marcas das parcerias que já existiam e liga cada parceria', async () => {
+  // Simula dados antigos: parcerias sem marca_id (gatilho desligado), depois roda a 004 de novo.
+  await db.exec('alter table public.parcerias disable trigger parcerias_ligar_marca');
+  await db.exec(`insert into public.parcerias (user_id, marca, data_fechamento, updated_at) values
+    ('${CAROL}', 'Gota Pura', '2026-01-10', '2026-01-10'), ('${CAROL}', '  gota pura ', '2026-03-01', '2026-03-01'),
+    ('${CAROL}', 'Água Viva', '2026-02-01', '2026-02-01'), ('${CAROL}', 'AGUA VIVA', '2025-12-01', '2025-12-01')`);
+  await db.exec('alter table public.parcerias enable trigger parcerias_ligar_marca');
+  await db.exec(sql('migracoes/004-marcas-biblioteca-direitos-notas.sql'));
+  const ms = await marcasDe(CAROL);
+  igual(ms.map((m) => [m.nome, m.etapa]).sort(), [['gota pura', 'parceira'], ['Água Viva', 'parceira']].sort(), 'marcas (nome da parceria mais recente)');
+  const ps = await como(CAROL, (q) => q('select count(*)::int n, count(marca_id)::int ligadas, min(updated_at)::date::text u from parcerias'));
+  igual([ps[0].n, ps[0].ligadas, ps[0].u], [4, 4, '2025-12-01'], 'todas ligadas, sem mudar a data de atualização');
+});
+await t('salvar parceria liga à marca pelo nome (acento e maiúscula não importam) e cria marca nova', async () => {
+  const [a] = await salvar(CAROL, { marca: 'GOTA PURA', formato: 'paga', data_fechamento: '2026-12-01', cache_contratado: 100 });
+  const [b] = await salvar(CAROL, { marca: 'Marca Nova', formato: 'paga', data_fechamento: '2026-12-01', cache_contratado: 100 });
+  const ms = await marcasDe(CAROL);
+  igual(a.marca_id, ms.find((m) => m.nome === 'gota pura').id, 'ligou na existente');
+  igual(b.marca_id, ms.find((m) => m.nome === 'Marca Nova').id, 'criou nova');
+  igual(ms.length, 3, '3 marcas');
+});
+await t('renomear a marca atualiza o nome nas parcerias dela; nome repetido é recusado', async () => {
+  const m = (await marcasDe(CAROL)).find((x) => x.nome === 'gota pura');
+  await como(CAROL, (q) => q('select salvar_marca($1)', [JSON.stringify({ id: m.id, nome: 'Gota Pura Cosméticos', etapa: 'negociando', contatos: [{ nome: 'Ju', email: 'ju@x.com' }] })]));
+  const ps = await como(CAROL, (q) => q('select distinct marca, marca_id from parcerias where marca_id = $1', [m.id]));
+  igual(ps.map((x) => x.marca), ['Gota Pura Cosméticos'], 'parcerias renomeadas');
+  const [mm] = await como(CAROL, (q) => q('select etapa, contatos from marcas where id = $1', [m.id]));
+  igual([mm.etapa, mm.contatos[0].nome], ['negociando', 'Ju'], 'etapa e contatos');
+  await erroEsperado(() => como(CAROL, (q) => q('select salvar_marca($1)', [JSON.stringify({ nome: 'marca nova' })])), 'Já existe');
+});
+await t('conversa com follow-up, direito de uso com renovação, nota fiscal e item da biblioteca', async () => {
+  const m = (await marcasDe(CAROL)).find((x) => x.nome === 'Marca Nova');
+  const [p] = await como(CAROL, (q) => q('select id from parcerias where marca_id = $1', [m.id]));
+  await como(CAROL, async (q) => {
+    await q(`insert into interacoes (marca_id, data, tipo, resumo, valor_proposto, followup) values ($1, '2026-12-01', 'proposta', 'Enviei proposta', 900, '2026-12-08')`, [m.id]);
+    const [d1] = await q(`insert into direitos_uso (parceria_id, tipo, inicio, fim) values ($1, 'anuncio', '2026-12-01', '2027-02-28') returning id`, [p.id]);
+    await q(`insert into direitos_uso (parceria_id, tipo, inicio, fim, renovacao_de) values ($1, 'anuncio', '2027-03-01', '2027-05-31', $2)`, [p.id, d1.id]);
+    await q(`insert into notas_fiscais (parceria_id, numero, data_emissao, valor) values ($1, '123', '2026-12-05', 100)`, [p.id]);
+    await q(`insert into biblioteca (marca_id, parceria_id, tipo, titulo, texto) values ($1, $2, 'briefing', 'Briefing dezembro', 'Falar do frasco novo')`, [m.id, p.id]);
+  });
+  const n = await como(CAROL, (q) => q(`select (select count(*) from interacoes)::int i, (select count(*) from direitos_uso where renovacao_de is not null)::int r,
+    (select count(*) from notas_fiscais)::int nf, (select count(*) from biblioteca)::int b`));
+  igual([n[0].i, n[0].r, n[0].nf, n[0].b], [1, 1, 1, 1], 'gravados');
+  await erroEsperado(() => como(CAROL, (q) => q(`insert into direitos_uso (parceria_id, inicio, fim) values ($1, '2026-12-10', '2026-12-01')`, [p.id])), 'check');
+});
+await t('outra usuária não vê nem liga nada às marcas, parcerias e direitos da Carol; anônimo não vê nada', async () => {
+  const m = (await marcasDe(CAROL))[0];
+  const [p] = await como(CAROL, (q) => q('select id from parcerias limit 1'));
+  const [dr] = await como(CAROL, (q) => q('select id from direitos_uso limit 1'));
+  const vistos = await como(BIA, (q) => q(`select (select count(*) from marcas where user_id = '${CAROL}')::int m, (select count(*) from interacoes)::int i,
+    (select count(*) from direitos_uso)::int d, (select count(*) from notas_fiscais)::int n, (select count(*) from biblioteca)::int b`));
+  igual(Object.values(vistos[0]), [0, 0, 0, 0, 0], 'Bia não vê');
+  await erroEsperado(() => como(BIA, (q) => q(`insert into interacoes (marca_id, resumo) values ($1, 'x')`, [m.id])), 'row-level security');
+  await erroEsperado(() => como(BIA, (q) => q(`insert into direitos_uso (parceria_id) values ($1)`, [p.id])), 'row-level security');
+  await erroEsperado(() => como(BIA, (q) => q(`insert into notas_fiscais (parceria_id) values ($1)`, [p.id])), 'row-level security');
+  await erroEsperado(() => como(BIA, (q) => q(`insert into biblioteca (marca_id, titulo) values ($1, 'x')`, [m.id])), 'row-level security');
+  await erroEsperado(() => como(BIA, (q) => q(`insert into tarefas (titulo, marca_id) values ('x', $1)`, [m.id])), 'row-level security');
+  const [pb] = await salvar(BIA, { marca: 'Da Bia', formato: 'paga', data_fechamento: '2026-12-01' });
+  await erroEsperado(() => como(BIA, (q) => q(`insert into direitos_uso (parceria_id, renovacao_de) values ($1, $2)`, [pb.id, dr.id])), 'row-level security');
+  const r = await como(BIA, (q) => q(`select salvar_marca($1)`, [JSON.stringify({ id: m.id, nome: 'Roubada' })])).catch((e) => e.message);
+  const [mm] = await como(CAROL, (q) => q('select nome from marcas where id = $1', [m.id]));
+  igual(mm.nome !== 'Roubada', true, 'Bia não renomeia marca da Carol (' + String(r).slice(0, 40) + ')');
+  await erroEsperado(() => como(null, (q) => q('select * from marcas')), 'permission denied');
+  await erroEsperado(() => como(null, (q) => q('select * from biblioteca')), 'permission denied');
+});
+await t('backup antigo (sem as partes novas) mantém marcas, conversas, direitos, notas e biblioteca', async () => {
+  const pega = (tb) => como(CAROL, (q) => q(`select * from ${tb}`));
+  const antigo = { parcerias: await pega('parcerias'), pagamentos: await pega('pagamentos'), conteudos: [], tarefas: [] };
+  const r = await como(CAROL, (q) => q('select substituir_tudo($1) as r', [JSON.stringify(antigo)]));
+  igual([r[0].r.marcas, r[0].r.interacoes, r[0].r.direitos_uso, r[0].r.notas_fiscais, r[0].r.biblioteca], [3, 1, 2, 1, 1], 'mantidos');
+  const [x] = await como(CAROL, (q) => q('select count(*)::int n from direitos_uso where renovacao_de is not null'));
+  igual(x.n, 1, 'renovação continua ligada');
+  const [y] = await como(CAROL, (q) => q('select etapa from marcas where nome = $1', ['Gota Pura Cosméticos']));
+  igual(y.etapa, 'negociando', 'etapa da marca mantida');
+});
+await t('backup novo volta igual; apagar tudo zera todas as partes', async () => {
+  const tabs = ['marcas', 'parcerias', 'pagamentos', 'conteudos', 'tarefas', 'interacoes', 'direitos_uso', 'notas_fiscais', 'biblioteca'];
+  const backup = {}; for (const tb of tabs) backup[tb] = await como(CAROL, (q) => q(`select * from ${tb}`));
+  const r = await como(CAROL, (q) => q('select substituir_tudo($1) as r', [JSON.stringify(backup)]));
+  igual(tabs.map((tb) => r[0].r[tb]), tabs.map((tb) => backup[tb].length), 'contagens');
+  const [l] = await como(CAROL, (q) => q('select count(*)::int n from parcerias p join marcas m on m.id = p.marca_id'));
+  igual(l.n, backup.parcerias.length, 'parcerias religadas às marcas');
+  const vazio = {}; for (const tb of tabs) vazio[tb] = [];
+  const z = await como(CAROL, (q) => q('select substituir_tudo($1) as r', [JSON.stringify(vazio)]));
+  igual(tabs.map((tb) => z[0].r[tb]), tabs.map(() => 0), 'zerado');
+});
+
 await t('restaurar o backup real da planilha (contagens batem)', async () => {
   let dados;
   try { dados = JSON.parse(readFileSync(process.env.BACKUP_JSON, 'utf8')); } catch { console.log('        (pulado: defina BACKUP_JSON)'); return; }
@@ -236,6 +327,10 @@ await t('restaurar o backup real da planilha (contagens batem)', async () => {
   const [s] = await como(ANA, (q) => q('select coalesce(sum(valor),0)::float s from pagamentos'));
   const esperado = Math.round(dados.pagamentos.reduce((a, g) => a + g.valor, 0) * 100) / 100;
   igual(Math.round(s.s * 100) / 100, esperado, 'soma dos recebimentos');
+  const chave = (m) => String(m || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const esperadas = new Set(dados.parcerias.map((p) => chave(p.marca)).filter(Boolean)).size;
+  const [m] = await como(ANA, (q) => q('select count(distinct marca_id)::int n, count(*) filter (where marca_id is null)::int soltas from parcerias'));
+  igual([m.n, m.soltas], [esperadas, 0], 'uma marca por nome (igual ao app), nenhuma parceria solta');
 });
 
 console.log(`\n${ok} ok, ${falhas} falha(s)`);

@@ -266,6 +266,19 @@
       if (t.data && t.data > limite) continue;
       out.push({ chave: `tarefa:${t.id}`, origem: 'tarefa', grupo: t.data ? grupoDe(t.data) : 'sem-data', data: t.data || null, p: porId.get(t.parceria_id) || null, t, acao: 'feita' });
     }
+    // Follow-ups das conversas com as marcas.
+    const marcaPorId = new Map((d.marcas || []).map((m) => [m.id, m]));
+    for (const i of d.interacoes || []) {
+      if (!i.followup || i.followup_feito || i.followup > limite) continue;
+      out.push({ chave: `followup:${i.id}`, origem: 'followup', grupo: grupoDe(i.followup), data: i.followup, i, m: marcaPorId.get(i.marca_id) || null, p: porId.get(i.parceria_id) || null, acao: 'followup' });
+    }
+    // Direitos de uso: vencidos (sem renovação), vencendo e sem prazo informado.
+    for (const x of direitosComStatus(d, hoje)) {
+      const base = { chave: `direito:${x.dr.id}`, origem: 'direito', dr: x.dr, p: x.p, status: x.status, acao: 'direito' };
+      if (x.status === 'vencido') out.push({ ...base, grupo: 'atrasado', data: x.dr.fim });
+      else if (x.status === 'vence_breve' && x.dr.fim <= limite) out.push({ ...base, grupo: grupoDe(x.dr.fim), data: x.dr.fim });
+      else if (x.status === 'sem_prazo') out.push({ ...base, grupo: 'completar', falta: ['prazo do direito de uso'] });
+    }
     // Cadastro incompleto: só parcerias em andamento (não finalizadas nem canceladas).
     for (const p of parcerias) {
       if (!ativa(p) || p.status === 'Finalizada') continue;
@@ -314,7 +327,10 @@
       else add(c.postagem_prevista, { tipo: 'postagem', feito: false, p, c });
     }
     for (const t of tarefas) add(t.data, { tipo: 'tarefa', feito: !!t.feita, t, p: porId.get(t.parceria_id) || null });
-    const ordemTipo = ['tarefa', 'gravacao', 'entrega-conteudo', 'entrega', 'postagem', 'produto', 'pagamento', 'contrato'];
+    const marcaPorId = new Map((d.marcas || []).map((m) => [m.id, m]));
+    for (const i of d.interacoes || []) add(i.followup, { tipo: 'followup', feito: !!i.followup_feito, i, m: marcaPorId.get(i.marca_id) || null, p: porId.get(i.parceria_id) || null });
+    for (const x of direitosComStatus(d, hojeISO())) add(x.dr.fim, { tipo: 'direito', feito: ['renovado', 'encerrado'].includes(x.status), dr: x.dr, p: x.p });
+    const ordemTipo = ['tarefa', 'followup', 'gravacao', 'entrega-conteudo', 'entrega', 'postagem', 'produto', 'pagamento', 'direito', 'contrato'];
     return ev.sort((a, b) => a.data.localeCompare(b.data) || ordemTipo.indexOf(a.tipo) - ordemTipo.indexOf(b.tipo)
       || String((a.t && a.t.hora) || '').localeCompare(String((b.t && b.t.hora) || '')));
   }
@@ -446,7 +462,99 @@
     return { resumo: r, previsao, porMarca, porPlataforma, extratoPorMes };
   }
 
-  return { acaoMudarEtapa, editorial, financas, acaoProdutoChegou, acaoEntregue, acaoRecebi, acaoAvancarConteudo, statusPelosConteudos, conteudosDaQuantidade,
+  /* ---------- Fase 3: marcas (CRM), direitos de uso, notas fiscais e biblioteca ---------- */
+  const ETAPAS_CRM = [['prospectar', 'Prospectar'], ['em_contato', 'Em contato'], ['negociando', 'Negociando'], ['proposta', 'Proposta enviada'],
+    ['parceira', 'Parceira'], ['sem_retorno', 'Sem retorno'], ['pausada', 'Pausada']];
+  const NOME_ETAPA_CRM = Object.fromEntries(ETAPAS_CRM);
+  const TIPOS_INTERACAO = { mensagem: 'Mensagem', email: 'E-mail', ligacao: 'Ligação', reuniao: 'Reunião', proposta: 'Proposta', outro: 'Outro' };
+  const TIPOS_DIREITO = { anuncio: 'Anúncio / impulsionamento', whitelisting: 'Whitelisting (anúncio pelo seu perfil)', organico: 'Uso orgânico no perfil da marca', outro: 'Outro' };
+  const TIPOS_BIBLIOTECA = { briefing: 'Briefing', roteiro: 'Roteiro', referencia: 'Referência', legenda: 'Legenda', contrato: 'Contrato', arquivo: 'Arquivo', outro: 'Outro' };
+  const NOME_STATUS_DIREITO = { vencido: 'Vencido', vence_breve: 'Vence em breve', sem_prazo: 'Prazo não informado', ativo: 'Em vigor', futuro: 'Ainda vai começar', renovado: 'Renovado', encerrado: 'Encerrado' };
+  const DIAS_AVISO_DIREITO = 30;
+
+  // Parceria pertence à marca: pelo vínculo (marca_id) ou, sem vínculo, pelo nome.
+  const daMarca = (m, p) => (p.marca_id ? p.marca_id === m.id : chaveMarca(p.marca) === chaveMarca(m.nome));
+  function parceriasDaMarca(d, m) { return (d.parcerias || []).filter((p) => daMarca(m, p)); }
+
+  function resumoMarcas(d, hoje = hojeISO()) {
+    const idx = indexarPagamentos(d.pagamentos || []);
+    const inter = d.interacoes || [];
+    return (d.marcas || []).map((m) => {
+      const ps = parceriasDaMarca(d, m);
+      const validas = ps.filter(ativa);
+      const conversas = inter.filter((i) => i.marca_id === m.id).sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+      const pendentes = conversas.filter((i) => i.followup && !i.followup_feito).sort((a, b) => a.followup.localeCompare(b.followup));
+      return {
+        m, parcerias: ps, qtd: validas.length,
+        recebido: r2(validas.reduce((s, p) => s + recebidoDe(p, idx), 0)),
+        aReceber: r2(validas.reduce((s, p) => s + saldoDe(p, idx), 0)),
+        ultima: validas.map((p) => p.data_fechamento).filter(Boolean).sort().pop() || null,
+        conversas, ultimaConversa: conversas[0] || null,
+        followup: pendentes[0] || null, followupAtrasado: !!(pendentes[0] && pendentes[0].followup < hoje),
+      };
+    }).sort((a, b) => a.m.nome.localeCompare(b.m.nome, 'pt-BR'));
+  }
+
+  // "Virar parceria": aproveita a negociação (última proposta com valor e o resumo da conversa).
+  function modeloParceria(m, conversas, hoje = hojeISO()) {
+    const prop = (conversas || []).find((i) => i.valor_proposto > 0);
+    const ult = (conversas || [])[0];
+    const obs = [prop && `Proposta de ${prop.data.split('-').reverse().join('/')}: ${prop.resumo}`, !prop && ult && `Última conversa: ${ult.resumo}`].filter(Boolean).join(' ');
+    return { marca: m.nome, data_fechamento: hoje, status: 'Fechada', formato: prop ? 'paga' : null,
+      cache_contratado: prop ? n0(prop.valor_proposto) : null, observacoes: obs || null };
+  }
+
+  function statusDireito(dr, todos, hoje = hojeISO()) {
+    if ((todos || []).some((x) => x.renovacao_de === dr.id)) return 'renovado';
+    if (dr.encerrado) return 'encerrado';
+    if (!dr.fim) return 'sem_prazo';
+    if (dr.fim < hoje) return 'vencido';
+    if (dr.inicio && dr.inicio > hoje) return 'futuro';
+    if (dr.fim <= addDias(hoje, DIAS_AVISO_DIREITO)) return 'vence_breve';
+    return 'ativo';
+  }
+  // Direitos de parcerias não canceladas, com a situação calculada.
+  function direitosComStatus(d, hoje = hojeISO()) {
+    const porId = new Map((d.parcerias || []).map((p) => [p.id, p]));
+    const todos = d.direitos_uso || [];
+    return todos.map((dr) => ({ dr, p: porId.get(dr.parceria_id) })).filter((x) => x.p && ativa(x.p))
+      .map((x) => ({ ...x, status: statusDireito(x.dr, todos, hoje) }));
+  }
+  // Renovar: começa no dia seguinte ao fim do anterior; o novo prazo você informa (nunca é inventado).
+  function modeloRenovacao(dr) {
+    return { parceria_id: dr.parceria_id, conteudo_id: dr.conteudo_id || null, tipo: dr.tipo, descricao: dr.descricao || null,
+      inicio: dr.fim ? addDias(dr.fim, 1) : null, fim: null, valor: null, renovacao_de: dr.id, encerrado: false };
+  }
+
+  // Notas fiscais: não mexem em nenhum número de faturamento. Só mostram o que ainda está sem nota.
+  function campanhasSemNota(d) {
+    const idx = indexarPagamentos(d.pagamentos || []);
+    const comNota = new Set((d.notas_fiscais || []).map((n) => n.parceria_id));
+    const ultima = new Map();
+    for (const g of d.pagamentos || []) { const p = (d.parcerias || []).find((x) => x.id === g.parceria_id); const dt = p ? dataPagamento(g, p) : g.data; if (dt && (!ultima.has(g.parceria_id) || dt > ultima.get(g.parceria_id))) ultima.set(g.parceria_id, dt); }
+    return (d.parcerias || []).filter((p) => ativa(p) && !comNota.has(p.id) && recebidoDe(p, idx) > 0)
+      .map((p) => ({ p, recebido: recebidoDe(p, idx), ultimaEntrada: ultima.get(p.id) || null }))
+      .sort((a, b) => String(b.ultimaEntrada || '').localeCompare(String(a.ultimaEntrada || '')));
+  }
+  function notasDoPeriodo(d, periodo) {
+    const iv = intervalo(periodo); const porId = new Map((d.parcerias || []).map((p) => [p.id, p]));
+    return (d.notas_fiscais || []).filter((n) => dentro(n.data_emissao, iv)).map((n) => ({ n, p: porId.get(n.parceria_id) || null }))
+      .sort((a, b) => String(b.n.data_emissao).localeCompare(String(a.n.data_emissao)));
+  }
+  // Busca da biblioteca: título, texto, nome do arquivo, marca e parceria (sem acento e sem maiúscula).
+  function buscarBiblioteca(d, termo, tipo = 'todos') {
+    const k = chaveMarca(termo);
+    const marcas = new Map((d.marcas || []).map((m) => [m.id, m]));
+    const parcs = new Map((d.parcerias || []).map((p) => [p.id, p]));
+    return (d.biblioteca || []).map((b) => ({ b, m: marcas.get(b.marca_id) || null, p: parcs.get(b.parceria_id) || null }))
+      .filter((x) => (tipo === 'todos' || x.b.tipo === tipo)
+        && (!k || chaveMarca([x.b.titulo, x.b.texto, x.b.arquivo_nome, x.b.link, x.m && x.m.nome, x.p && x.p.marca].filter(Boolean).join(' ')).includes(k)))
+      .sort((a, b) => String(b.b.updated_at || b.b.created_at || '').localeCompare(String(a.b.updated_at || a.b.created_at || '')));
+  }
+
+  return { ETAPAS_CRM, NOME_ETAPA_CRM, TIPOS_INTERACAO, TIPOS_DIREITO, TIPOS_BIBLIOTECA, NOME_STATUS_DIREITO, DIAS_AVISO_DIREITO,
+    parceriasDaMarca, resumoMarcas, modeloParceria, statusDireito, direitosComStatus, modeloRenovacao, campanhasSemNota, notasDoPeriodo, buscarBiblioteca,
+    acaoMudarEtapa, editorial, financas, acaoProdutoChegou, acaoEntregue, acaoRecebi, acaoAvancarConteudo, statusPelosConteudos, conteudosDaQuantidade,
     ETAPAS, NOME_ETAPA, TIPOS_CONTEUDO, ordemEtapa, conteudoPronto, proximaEtapa, marcoConteudo, rotuloConteudo,
     pendencias, agenda, producaoPorEtapa, addDias, dataPagamento, dataPermuta,
     STATUS, STATUS_ENTREGUE, FORMATOS, intervalo, rotuloPeriodo, dentro, ativa, temCache, temProduto,

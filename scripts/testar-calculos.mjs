@@ -184,6 +184,73 @@ t('finanças: por marca e por plataforma somam igual ao total do período', () =
   }
 });
 
+console.log('Fase 3: marcas, direitos, notas e biblioteca');
+const f3 = {
+  ...base,
+  marcas: [{ id: 'mA', nome: 'a' }, { id: 'mX', nome: 'Só Prospecção' }, { id: 'mD', nome: 'D' }],
+  interacoes: [
+    { id: 'i1', marca_id: 'mX', data: '2026-12-01', tipo: 'proposta', resumo: 'Mandei proposta de 2 vídeos', valor_proposto: 1200, followup: '2026-12-10' },
+    { id: 'i2', marca_id: 'mX', data: '2026-12-05', tipo: 'mensagem', resumo: 'Disseram que vão ver', followup: '2026-12-20' },
+    { id: 'i3', marca_id: 'mA', data: '2026-11-01', tipo: 'mensagem', resumo: 'ok', followup: '2026-11-05', followup_feito: true },
+  ],
+  direitos_uso: [
+    { id: 'd1', parceria_id: 'a', fim: '2026-12-01' },                     // vencido
+    { id: 'd2', parceria_id: 'a', fim: '2026-12-01' },                     // vencido, mas renovado por d3
+    { id: 'd3', parceria_id: 'a', inicio: '2026-12-02', fim: '2026-12-18', renovacao_de: 'd2' }, // vence em breve
+    { id: 'd4', parceria_id: 'b' },                                        // sem prazo
+    { id: 'd5', parceria_id: 'b', fim: '2027-06-01' },                     // em vigor
+    { id: 'd6', parceria_id: 'b', fim: '2026-01-01', encerrado: true },    // encerrado
+    { id: 'd7', parceria_id: 'd', fim: '2026-12-01' },                     // parceria cancelada: fora
+    { id: 'd8', parceria_id: 'e', inicio: '2027-01-01', fim: '2027-03-01' }, // futuro
+  ],
+  notas_fiscais: [{ id: 'n1', parceria_id: 'e', numero: '10', data_emissao: '2026-12-03', valor: 400 }],
+  biblioteca: [
+    { id: 'b1', tipo: 'briefing', titulo: 'Briefing Natal', texto: 'Falar da promoção', marca_id: 'mX', created_at: '2026-12-01' },
+    { id: 'b2', tipo: 'roteiro', titulo: 'Roteiro', texto: 'Gancho: você já viu...', parceria_id: 'a', created_at: '2026-12-02' },
+  ],
+};
+t('situação dos direitos de uso (nunca assume ilimitado; cancelada fica de fora)', () => {
+  const st = Object.fromEntries(C.direitosComStatus(f3, HOJE).map((x) => [x.dr.id, x.status]));
+  igual(st, { d1: 'vencido', d2: 'renovado', d3: 'vence_breve', d4: 'sem_prazo', d5: 'ativo', d6: 'encerrado', d8: 'futuro' }, 'status');
+});
+t('pendências: follow-ups e direitos entram no grupo certo', () => {
+  const pe = C.pendencias(f3, HOJE).filter((x) => ['followup', 'direito'].includes(x.origem)).map((x) => [x.chave, x.grupo]);
+  igual(pe.sort(), [['direito:d1', 'atrasado'], ['direito:d3', 'semana'], ['direito:d4', 'completar'], ['followup:i1', 'atrasado'], ['followup:i2', 'semana']].sort(), 'grupos');
+  igual(C.pendencias({ ...f3, interacoes: [] }, HOJE).filter((x) => x.origem === 'followup').length, 0, 'sem conversas');
+});
+t('agenda mostra follow-ups e vencimentos', () => {
+  const ev = C.agenda(f3, '2026-12-01', '2026-12-31').filter((e) => ['followup', 'direito'].includes(e.tipo)).map((e) => [e.tipo, e.data, e.feito]);
+  igual(ev, [['direito', '2026-12-01', false], ['direito', '2026-12-01', true], ['followup', '2026-12-10', false], ['direito', '2026-12-18', false], ['followup', '2026-12-20', false]], 'eventos');
+});
+t('resumo das marcas: parcerias pelo nome ou vínculo, valores sem a cancelada, próximo follow-up', () => {
+  const r = Object.fromEntries(C.resumoMarcas(f3, HOJE).map((x) => [x.m.id, x]));
+  igual([r.mA.qtd, r.mA.recebido, r.mA.aReceber], [1, 400, 600], 'marca a');
+  igual([r.mD.qtd, r.mD.recebido], [0, 0], 'marca da cancelada');
+  igual([r.mX.qtd, r.mX.followup.id, r.mX.followupAtrasado, r.mX.ultimaConversa.id], [0, 'i1', true, 'i2'], 'prospecção');
+});
+t('virar parceria aproveita a proposta (sem inventar valor quando não houve proposta)', () => {
+  const r = C.resumoMarcas(f3, HOJE).find((x) => x.m.id === 'mX');
+  const mod = C.modeloParceria(r.m, r.conversas, HOJE);
+  igual([mod.marca, mod.cache_contratado, mod.formato, mod.data_fechamento], ['Só Prospecção', 1200, 'paga', HOJE], 'com proposta');
+  const sem = C.modeloParceria({ nome: 'Z' }, [{ resumo: 'oi', data: '2026-12-01' }], HOJE);
+  igual([sem.cache_contratado, sem.formato, sem.observacoes], [null, null, 'Última conversa: oi'], 'sem proposta');
+});
+t('renovação começa no dia seguinte e não inventa o novo prazo', () => {
+  const r = C.modeloRenovacao({ id: 'd3', parceria_id: 'a', tipo: 'anuncio', fim: '2026-12-18' });
+  igual([r.inicio, r.fim, r.renovacao_de], ['2026-12-19', null, 'd3'], 'renovação');
+});
+t('campanhas sem nota: só com dinheiro recebido, sem cancelada; notas não mudam o faturamento', () => {
+  igual(C.campanhasSemNota(f3).map((x) => [x.p.id, x.recebido]), [['a', 400]], 'sem nota');
+  igual(C.notasDoPeriodo(f3, DEZ).map((x) => x.n.id), ['n1'], 'notas de dezembro');
+  igual(C.resumo(f3.parcerias, f3.pagamentos, DEZ).financeiro, C.resumo(base.parcerias, base.pagamentos, DEZ).financeiro, 'faturamento igual');
+});
+t('busca da biblioteca ignora acento e maiúscula e procura na marca também', () => {
+  igual(C.buscarBiblioteca(f3, 'PROMOCAO').map((x) => x.b.id), ['b1'], 'texto');
+  igual(C.buscarBiblioteca(f3, 'só prospec').map((x) => x.b.id), ['b1'], 'marca');
+  igual(C.buscarBiblioteca(f3, '', 'roteiro').map((x) => x.b.id), ['b2'], 'tipo');
+  igual(C.buscarBiblioteca(f3, '').map((x) => x.b.id), ['b2', 'b1'], 'mais novos primeiro');
+});
+
 // ---------- dados reais ----------
 const arqBackup = process.argv[2];
 if (arqBackup) {

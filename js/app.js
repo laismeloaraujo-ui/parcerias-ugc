@@ -59,7 +59,8 @@
   function abrirCopiaOffline() {
     const c = S.lerCopia ? S.lerCopia() : null;
     if (!c || !Array.isArray(c.parcerias)) return false;
-    UI.dados = { parcerias: c.parcerias, pagamentos: c.pagamentos || [], conteudos: c.conteudos || [], tarefas: c.tarefas || [] };
+    UI.dados = { parcerias: c.parcerias, pagamentos: c.pagamentos || [], conteudos: c.conteudos || [], tarefas: c.tarefas || [],
+      marcas: c.marcas || [], interacoes: c.interacoes || [], direitos_uso: c.direitos_uso || [], notas_fiscais: c.notas_fiscais || [], biblioteca: c.biblioteca || [] };
     UI.somenteLeitura = true;
     if (c.email) $('#sub-usuaria').textContent = c.email;
     const quando = new Date(c.em);

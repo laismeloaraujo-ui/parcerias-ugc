@@ -10,9 +10,10 @@
     UI.dados.parcerias.forEach((p) => p.plataforma && s.add(p.plataforma));
     return [...PLATAFORMAS_PADRAO, ...[...s].filter((x) => !PLATAFORMAS_PADRAO.includes(x)).sort((a, b) => a.localeCompare(b))];
   }
-  function abrirFormulario(p, { copia = false } = {}) {
+  // modelo: dados para começar uma parceria nova (ex.: "virar parceria" no CRM). aoSalvar: chamado depois de salvar.
+  function abrirFormulario(p, { copia = false, modelo = null, aoSalvar = null } = {}) {
     const novo = !p || copia;
-    const base = p ? { ...p } : { status: 'Fechada', recorrencia: 'novo', data_fechamento: C.hojeISO() };
+    const base = p ? { ...p } : { status: 'Fechada', recorrencia: 'novo', data_fechamento: C.hojeISO(), ...(modelo || {}) };
     if (copia) Object.assign(base, { id: null, created_at: null, recorrencia: 'recorrente', status: 'Fechada', data_fechamento: C.hojeISO(), data_aproximada: null, produto_prevista: null, produto_efetiva: null, produto_recebido: false, entrega_prevista: null, entrega_efetiva: null, pagamento_previsto: null, origem: null, observacoes: null });
     const pags = novo ? [] : UI.dados.pagamentos.filter((g) => g.parceria_id === p.id).map((g) => ({ ...g }));
     // Conteúdos (vídeos, stories, fotos). Na cópia, repete só a estrutura (tipo e título), sem datas nem etapa.
@@ -30,8 +31,13 @@
           <fieldset><legend>Parceria</legend>
             <div class="linha-campos">
               <label style="grid-column:1/-1">Marca *<input name="marca" required value="${v('marca')}" list="lista-marcas" autocomplete="off"></label>
-              <datalist id="lista-marcas">${[...new Set(UI.dados.parcerias.map((x) => x.marca.trim()))].sort().map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
+              <datalist id="lista-marcas">${[...new Set([...UI.dados.parcerias.map((x) => x.marca.trim()), ...(UI.dados.marcas || []).map((m) => m.nome)])].sort().map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
             </div>
+            ${!novo && UI.temFase3() ? `<div class="atalhos-parceria">
+              ${p.marca_id ? `<button type="button" class="btn-texto" data-ir-marca="${p.marca_id}">Marca e conversas ›</button>` : ''}
+              <button type="button" class="btn-texto" data-ir-direitos="${p.id}">Direitos de uso (${(UI.dados.direitos_uso || []).filter((x) => x.parceria_id === p.id).length}) ›</button>
+              <button type="button" class="btn-texto" data-ir-nota="${p.id}">Nota fiscal (${(UI.dados.notas_fiscais || []).filter((x) => x.parceria_id === p.id).length}) ›</button>
+            </div>` : ''}
             <div class="formato-opcoes" role="radiogroup" aria-label="Formato" style="margin-bottom:10px">
               ${Object.entries(C.FORMATOS).map(([k, t]) => `<label><input type="radio" name="formato" value="${k}" ${base.formato === k ? 'checked' : ''}>${t}</label>`).join('')}
             </div>
@@ -175,6 +181,13 @@
     f.produto_efetiva.addEventListener('change', () => { if (f.produto_efetiva.value) f.produto_recebido.checked = true; });
     $$('[data-fechar]', j).forEach((b) => b.addEventListener('click', () => j.close()));
     $$('[data-trocar]', j).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); abrirFormulario(UI.dados.parcerias.find((x) => x.id === a.dataset.trocar)); }));
+    // Atalhos para a marca, direitos e nota: se você já mexeu no formulário, confirma antes de sair.
+    let mexeu = false;
+    f.addEventListener('input', () => { mexeu = true; }); f.addEventListener('change', () => { mexeu = true; });
+    const sair = (fn) => { if (mexeu && !confirm('Sair sem salvar as alterações desta parceria?')) return; fn(); };
+    $$('[data-ir-marca]', j).forEach((b) => b.addEventListener('click', () => sair(() => UI.abrirMarca(b.dataset.irMarca))));
+    $$('[data-ir-direitos]', j).forEach((b) => b.addEventListener('click', () => sair(() => UI.abrirDireitosDaParceria(p.id))));
+    $$('[data-ir-nota]', j).forEach((b) => b.addEventListener('click', () => sair(() => UI.abrirNotasDaParceria(p.id))));
     if ($('#duplicar', j)) $('#duplicar', j).addEventListener('click', () => abrirFormulario(p, { copia: true }));
     if ($('#excluir', j)) $('#excluir', j).addEventListener('click', async () => {
       if (UI.somenteLeitura) { alert('Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.'); return; }
@@ -211,7 +224,9 @@
       if (fase1 && reg.status === (base.status || 'Fechada')) reg.status = C.statusPelosConteudos(reg, contsValidos);
       try {
         await S.salvarParceria(reg, formato === 'permuta' ? [] : pagsValidos, fase1 ? contsValidos : undefined);
-        await UI.recarregar(); j.close(); aviso(novo ? 'Parceria adicionada.' : 'Alterações salvas.'); UI.render();
+        await UI.recarregar(); j.close(); aviso(novo ? 'Parceria adicionada.' : 'Alterações salvas.');
+        if (aoSalvar) { try { await aoSalvar(reg); await UI.recarregar(); } catch (err2) { alert('A parceria foi salva, mas não deu para atualizar a marca: ' + err2.message); } }
+        UI.render();
       } catch (err) { alert('Não foi possível salvar: ' + err.message); }
     });
     desenharPags(); ajustarBlocos(); desenharConts();
