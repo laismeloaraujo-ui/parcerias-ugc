@@ -6,10 +6,16 @@
 - **Agenda:** tudo que tem data, sozinho: gravações, entregas, postagens, chegada de produtos, pagamentos previstos e recebidos, contratos e as suas tarefas. Veja por **mês, semana ou dia** e filtre por produção, dinheiro ou tarefas.
 - **Tarefas:** as suas tarefas mais as pendências que o sistema encontra sozinho (pagamento atrasado, produto que não chegou, entrega vencida, conteúdo parado). Elas somem quando você resolve.
 - **Botões de um toque:** em qualquer lista aparecem botões como **Recebi**, **Chegou**, **Entreguei**, **→ próxima etapa** e **Feita**. Depois de cada um, aparece **Desfazer** por alguns segundos.
-- No celular, **Painel, Relatórios e Ajustes** ficam em **Mais**.
+- No celular, as outras seções ficam em **Mais**. No computador, Direitos, Biblioteca, Painel e Ajustes ficam em **Mais**, no menu de cima.
 - **Painel:** resumo do período escolhido (mês, trimestre, semestre, ano ou tudo). Embaixo, em **Atenção**, aparecem as entregas e os pagamentos atrasados ou que vencem nos próximos 7 dias.
 - **Parcerias:** todas as parcerias (o histórico). Busque pelo nome da marca e filtre por período, status ou formato. Escolha entre **Cards** e **Tabela**. Toque em uma parceria para ver ou editar.
-- **Relatórios:** gráficos e rankings do período. No gráfico mensal, "Fechados" mostra o que foi combinado e "Recebidos" mostra o que de fato entrou.
+- **Produção:** o funil (cada conteúdo por etapa, arrastando ou tocando em ›) e o calendário editorial com horário, rede e legenda.
+- **Finanças:** previsão de caixa (o que deve entrar e quando), extrato dos recebimentos, valores por marca e plataforma e **notas fiscais** (o que já foi recebido e ainda não tem nota).
+- **Marcas:** cada marca uma vez só, com etapa (prospectar, negociando, parceira…), contatos, histórico de conversas e follow-ups. **Virar parceria** abre uma parceria nova já preenchida.
+- **Direitos de uso:** até quando cada marca pode usar o seu conteúdo. Avisa o que venceu, o que vence em 30 dias e o que está sem prazo. **Renovar** guarda o histórico.
+- **Biblioteca:** briefings, roteiros, referências, legendas, contratos e arquivos (até 20 MB, numa pasta só sua), com busca.
+- **Metas:** escolha a meta do mês (faturamento, contratos, marcas novas, vídeos produzidos e publicados, propostas e parcerias pagas). O resultado é calculado sozinho com os seus dados: mostra %, quanto falta, a comparação com o mês anterior e o gráfico de evolução. Toque no resultado para ver a lista exata.
+- **Relatórios:** gráficos e rankings do período. No gráfico mensal, "Fechados" mostra o que foi combinado e "Recebidos" mostra o que de fato entrou. Também tem **rentabilidade por marca** (campanhas, recebido, permutas, ticket médio, ticket por vídeo, pendente e tempo para receber, ordenável), produção e publicações por mês, marcas novas e recorrentes, conversão de propostas, entregas no prazo e desempenho por plataforma.
 - **Ajustes:** backup, restauração e exportação para planilha.
 
 ## Conteúdos (cada vídeo, story e foto)
@@ -41,6 +47,7 @@ Dá para registrar vários recebimentos na mesma parceria (por exemplo, 50% ante
 - **A receber** = cachê que ainda falta + produtos que ainda não chegaram.
 - **Cachês fechados** = tudo o que foi combinado em dinheiro. **Cachês pendentes** = a parte que ainda falta receber.
 - Parceria **Cancelada** não entra nas contas.
+- **Metas:** vídeo produzido conta pela data real de entrega da parceria; vídeo publicado, pela data de postagem no funil; proposta, pelas conversas do tipo "Proposta" nas marcas; parceria paga, no mês do último recebimento. Nada é estimado.
 - No filtro de período, cada coisa conta pela sua data: contratos pela data de fechamento, dinheiro pela data do recebimento e permuta pela data de chegada do produto.
 
 ## Dicas do dia a dia

@@ -552,7 +552,198 @@
       .sort((a, b) => String(b.b.updated_at || b.b.created_at || '').localeCompare(String(a.b.updated_at || a.b.created_at || '')));
   }
 
-  return { ETAPAS_CRM, NOME_ETAPA_CRM, TIPOS_INTERACAO, TIPOS_DIREITO, TIPOS_BIBLIOTECA, NOME_STATUS_DIREITO, DIAS_AVISO_DIREITO,
+  /* ---------- Fase 4: metas, rentabilidade e relatórios ----------
+     Tudo com datas reais. Nada estimado:
+     - Faturamento: dinheiro que entrou no mês (data do recebimento).
+     - Contrato: data de fechamento. Marca nova: a 1ª parceria (não cancelada) daquela marca.
+     - Vídeo produzido: parceria entregue com data de entrega real no mês. Conta os vídeos cadastrados
+       na parceria (conteúdos); se ela não tiver conteúdos, a quantidade de vídeos do contrato.
+     - Vídeo publicado: conteúdo do tipo vídeo com data de postagem no mês.
+     - Proposta: conversa do tipo "Proposta" registrada na marca.
+     - Parceria paga: cachê todo recebido, contada no mês do último recebimento.
+     Parcerias canceladas ficam fora das contagens e da rentabilidade. O faturamento segue a mesma regra
+     do Início e de Finanças: todo dinheiro que de fato entrou no mês. Permuta nunca conta como faturamento. */
+  const TIPOS_META = [
+    ['faturamento', 'Faturamento recebido', 'dinheiro', 'Dinheiro que entrou no mês. Permuta não conta.'],
+    ['contratos', 'Contratos fechados', 'qtd', 'Parcerias fechadas no mês (pela data de fechamento).'],
+    ['novas_marcas', 'Marcas novas', 'qtd', 'Marcas com a primeira parceria fechada no mês.'],
+    ['videos_produzidos', 'Vídeos produzidos', 'qtd', 'Vídeos de parcerias entregues no mês (pela data real de entrega).'],
+    ['videos_publicados', 'Vídeos publicados', 'qtd', 'Vídeos com data de postagem no mês (funil de produção).'],
+    ['propostas', 'Propostas enviadas', 'qtd', 'Conversas do tipo "Proposta" registradas nas marcas.'],
+    ['parcerias_pagas', 'Parcerias pagas', 'qtd', 'Parcerias com o cachê todo recebido, no mês do último recebimento.'],
+  ];
+  const NOME_META = Object.fromEntries(TIPOS_META.map(([k, n]) => [k, n]));
+  const mesDe = (iso) => (iso ? String(iso).slice(0, 7) : null);
+  const mesSomar = (ym, n) => { let [a, m] = ym.split('-').map(Number); m += n; while (m < 1) { m += 12; a--; } while (m > 12) { m -= 12; a++; } return `${a}-${pad(m)}`; };
+  const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+
+  function videosDaParceria(p, conteudos) {
+    const v = (conteudos || []).filter((c) => c.parceria_id === p.id && c.tipo === 'video').length;
+    return v || n0(p.qtd_videos);
+  }
+  // Data da 1ª parceria de cada marca (não cancelada).
+  function primeiraDeCadaMarca(parcerias) {
+    const m = new Map();
+    for (const p of parcerias.filter(ativa)) {
+      const k = chaveMarca(p.marca); if (!k || !p.data_fechamento) continue;
+      const a = m.get(k);
+      if (!a || p.data_fechamento < a.data_fechamento || (p.data_fechamento === a.data_fechamento && String(p.id) < String(a.id))) m.set(k, p);
+    }
+    return m;
+  }
+  function ultimoRecebimento(p, idx) {
+    return (idx.get(p.id) || []).map((g) => dataPagamento(g, p)).filter(Boolean).sort().pop() || null;
+  }
+
+  // Resultado de cada tipo num mês (aaaa-mm), com a lista exata por trás do número.
+  function resultadosDoMes(d, ym) {
+    const parcerias = d.parcerias || [], pagamentos = d.pagamentos || [], conteudos = d.conteudos || [];
+    const porId = new Map(parcerias.map((p) => [p.id, p]));
+    const idx = indexarPagamentos(pagamentos);
+    const ativas = parcerias.filter(ativa);
+    const recebimentos = pagamentos.map((g) => ({ g, p: porId.get(g.parceria_id) }))
+      .filter((x) => mesDe(dataPagamento(x.g, x.p)) === ym); // igual ao Início: todo dinheiro que entrou no mês
+    const contratos = ativas.filter((p) => mesDe(p.data_fechamento) === ym);
+    const novas = [...primeiraDeCadaMarca(parcerias).values()].filter((p) => mesDe(p.data_fechamento) === ym);
+    const entregues = ativas.filter((p) => entregue(p) && mesDe(p.entrega_efetiva) === ym)
+      .map((p) => ({ p, qtd: videosDaParceria(p, conteudos) })).filter((x) => x.qtd > 0);
+    const publicados = conteudos.filter((c) => c.tipo === 'video' && mesDe(c.postado_em) === ym)
+      .map((c) => ({ c, p: porId.get(c.parceria_id) })).filter((x) => x.p && ativa(x.p));
+    const propostas = (d.interacoes || []).filter((i) => i.tipo === 'proposta' && mesDe(i.data) === ym);
+    const pagas = ativas.filter((p) => contratado(p) > 0 && saldoDe(p, idx) === 0 && mesDe(ultimoRecebimento(p, idx)) === ym);
+    return {
+      faturamento: { valor: r2(recebimentos.reduce((s, x) => s + n0(x.g.valor), 0)), itens: recebimentos },
+      contratos: { valor: contratos.length, itens: contratos },
+      novas_marcas: { valor: novas.length, itens: novas },
+      videos_produzidos: { valor: entregues.reduce((s, x) => s + x.qtd, 0), itens: entregues },
+      videos_publicados: { valor: publicados.length, itens: publicados },
+      propostas: { valor: propostas.length, itens: propostas },
+      parcerias_pagas: { valor: pagas.length, itens: pagas },
+    };
+  }
+  const metaDe = (d, ym, tipo) => {
+    const m = (d.metas || []).find((x) => mesDe(x.mes) === ym && x.tipo === tipo);
+    return m && m.valor != null ? Number(m.valor) : null;
+  };
+  // Painel de metas de um mês: meta, resultado, %, quanto falta e o mês anterior.
+  function metasDoMes(d, ym) {
+    const r = resultadosDoMes(d, ym), ant = resultadosDoMes(d, mesSomar(ym, -1));
+    return TIPOS_META.map(([tipo, nome, formato, ajuda]) => {
+      const meta = metaDe(d, ym, tipo), resultado = r[tipo].valor;
+      return { tipo, nome, formato, ajuda, meta, resultado, itens: r[tipo].itens,
+        pct: meta ? Math.round((resultado / meta) * 100) : null,
+        falta: meta != null ? r2(Math.max(0, meta - resultado)) : null,
+        anterior: ant[tipo].valor, metaAnterior: metaDe(d, mesSomar(ym, -1), tipo) };
+    });
+  }
+  function evolucaoMeta(d, tipo, ym, n = 6) {
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const m = mesSomar(ym, -i);
+      out.push({ mes: m, rotulo: rotuloMes(m), meta: metaDe(d, m, tipo), resultado: resultadosDoMes(d, m)[tipo].valor });
+    }
+    return out;
+  }
+
+  // Rentabilidade por marca (parcerias fechadas no período; canceladas fora).
+  function rentabilidadePorMarca(d, periodo) {
+    const iv = intervalo(periodo);
+    const idx = indexarPagamentos(d.pagamentos || []);
+    const conteudos = d.conteudos || [];
+    const marcas = new Map((d.marcas || []).map((m) => [m.id, m]));
+    const g = new Map();
+    for (const p of (d.parcerias || []).filter((x) => ativa(x) && dentro(x.data_fechamento, iv))) {
+      const k = chaveMarca(p.marca); if (!k) continue;
+      if (!g.has(k)) g.set(k, { nome: (marcas.get(p.marca_id) || {}).nome || String(p.marca).trim(), marca_id: p.marca_id || null, parcerias: [] });
+      g.get(k).parcerias.push(p);
+    }
+    return [...g.values()].map((x) => {
+      const l = x.parcerias;
+      const pagas = l.filter((p) => contratado(p) > 0);
+      const contratadoT = r2(l.reduce((s, p) => s + contratado(p), 0));
+      const videosPagas = pagas.reduce((s, p) => s + videosDaParceria(p, conteudos), 0);
+      const tempos = l.filter((p) => p.entrega_efetiva && contratado(p) > 0 && saldoDe(p, idx) === 0)
+        .map((p) => Math.max(0, diasEntre(p.entrega_efetiva, ultimoRecebimento(p, idx))));
+      return {
+        nome: x.nome, marca_id: x.marca_id, parcerias: l,
+        campanhas: l.length,
+        videos: l.filter(entregue).reduce((s, p) => s + videosDaParceria(p, conteudos), 0),
+        contratado: contratadoT,
+        recebido: r2(l.reduce((s, p) => s + recebidoDe(p, idx), 0)),
+        permutas: r2(l.filter(produtoChegou).reduce((s, p) => s + n0(p.valor_produto), 0)),
+        ticketMedio: pagas.length ? r2(contratadoT / pagas.length) : null,
+        ticketVideo: videosPagas ? r2(contratadoT / videosPagas) : null,
+        pendente: r2(l.reduce((s, p) => s + saldoDe(p, idx), 0)),
+        recorrente: l.length > 1,
+        tempoMedio: tempos.length ? Math.round(tempos.reduce((s, t) => s + t, 0) / tempos.length) : null,
+        qtdTempos: tempos.length,
+      };
+    });
+  }
+
+  // Relatórios novos do período.
+  function relatoriosFase4(d, periodo, hoje = hojeISO()) {
+    const iv = intervalo(periodo);
+    const parcerias = d.parcerias || [], conteudos = d.conteudos || [];
+    const idx = indexarPagamentos(d.pagamentos || []);
+    const ativas = parcerias.filter(ativa);
+    const doPeriodo = ativas.filter((p) => dentro(p.data_fechamento, iv));
+    // Meses: do primeiro ao último mês com algum dado dentro do período.
+    const datas = [...doPeriodo.map((p) => p.data_fechamento), ...ativas.map((p) => p.entrega_efetiva),
+      ...conteudos.map((c) => c.postado_em)].filter((x) => dentro(x, iv)).sort();
+    const meses = [];
+    if (datas.length) for (let m = mesDe(datas[0]); m <= mesDe(datas[datas.length - 1]); m = mesSomar(m, 1)) meses.push(m);
+    const primeira = primeiraDeCadaMarca(parcerias);
+    const mensal = meses.map((ym) => {
+      const r = resultadosDoMes(d, ym);
+      const marcasMes = new Map();
+      for (const p of ativas.filter((x) => mesDe(x.data_fechamento) === ym)) marcasMes.set(chaveMarca(p.marca), p);
+      const recorrentes = [...marcasMes.keys()].filter((k) => primeira.get(k) && mesDe(primeira.get(k).data_fechamento) < ym);
+      return { mes: ym, rotulo: rotuloMes(ym), produzidos: r.videos_produzidos.valor, publicados: r.videos_publicados.valor,
+        marcasNovas: r.novas_marcas.valor, marcasRecorrentes: recorrentes.length, contratos: r.contratos.valor };
+    });
+    // Ticket médio por vídeo (parcerias com cachê fechadas no período).
+    const pagas = doPeriodo.filter((p) => contratado(p) > 0);
+    const vids = pagas.reduce((s, p) => s + videosDaParceria(p, conteudos), 0);
+    const ticketVideo = vids ? r2(pagas.reduce((s, p) => s + contratado(p), 0) / vids) : null;
+    // Conversão de propostas: marca com proposta no período que fechou parceria depois (ou no mesmo dia).
+    const props = (d.interacoes || []).filter((i) => i.tipo === 'proposta' && dentro(i.data, iv));
+    const porMarca = new Map();
+    for (const i of props) if (!porMarca.has(i.marca_id) || i.data < porMarca.get(i.marca_id).data) porMarca.set(i.marca_id, i);
+    const marcasCad = new Map((d.marcas || []).map((m) => [m.id, m]));
+    const conversao = [...porMarca.values()].map((i) => {
+      const m = marcasCad.get(i.marca_id);
+      const fechou = ativas.filter((p) => (p.marca_id === i.marca_id || (m && chaveMarca(p.marca) === chaveMarca(m.nome))) && p.data_fechamento >= i.data)
+        .sort((a, b) => a.data_fechamento.localeCompare(b.data_fechamento))[0] || null;
+      return { i, m, fechou };
+    });
+    // Prazo de entrega (parcerias do período com data prevista).
+    const comPrazo = doPeriodo.filter((p) => p.entrega_prevista);
+    const noPrazo = comPrazo.filter((p) => p.entrega_efetiva && p.entrega_efetiva <= p.entrega_prevista);
+    const entreguesAtrasadas = comPrazo.filter((p) => p.entrega_efetiva && p.entrega_efetiva > p.entrega_prevista)
+      .map((p) => ({ p, dias: diasEntre(p.entrega_prevista, p.entrega_efetiva) }));
+    const emAtraso = comPrazo.filter((p) => !entregue(p) && p.entrega_prevista < hoje).map((p) => ({ p, dias: diasEntre(p.entrega_prevista, hoje) }));
+    const semDataReal = comPrazo.filter((p) => entregue(p) && !p.entrega_efetiva);
+    // Desempenho por plataforma.
+    const plat = new Map();
+    for (const p of doPeriodo) {
+      const nome = (p.plataforma || '').trim() || 'Não informada'; const k = nome.toUpperCase();
+      const e = plat.get(k) || { nome, parcerias: [], contratado: 0, recebido: 0, permutas: 0 };
+      e.parcerias.push(p); e.contratado += contratado(p); e.recebido += recebidoDe(p, idx);
+      if (produtoChegou(p)) e.permutas += n0(p.valor_produto);
+      plat.set(k, e);
+    }
+    const plataformas = [...plat.values()].map((e) => {
+      const pg = e.parcerias.filter((p) => contratado(p) > 0);
+      return { ...e, campanhas: e.parcerias.length, contratado: r2(e.contratado), recebido: r2(e.recebido), permutas: r2(e.permutas),
+        ticketMedio: pg.length ? r2(e.contratado / pg.length) : null };
+    }).sort((a, b) => b.recebido - a.recebido || b.campanhas - a.campanhas);
+    return { mensal, ticketVideo, qtdVideosPagos: vids, conversao, convertidas: conversao.filter((x) => x.fechou).length,
+      prazo: { comPrazo: comPrazo.length, noPrazo, entreguesAtrasadas, emAtraso, semDataReal }, plataformas };
+  }
+
+  return { TIPOS_META, NOME_META, mesSomar, resultadosDoMes, metasDoMes, evolucaoMeta, rentabilidadePorMarca, relatoriosFase4,
+    ETAPAS_CRM, NOME_ETAPA_CRM, TIPOS_INTERACAO, TIPOS_DIREITO, TIPOS_BIBLIOTECA, NOME_STATUS_DIREITO, DIAS_AVISO_DIREITO,
     parceriasDaMarca, resumoMarcas, modeloParceria, statusDireito, direitosComStatus, modeloRenovacao, campanhasSemNota, notasDoPeriodo, buscarBiblioteca,
     acaoMudarEtapa, editorial, financas, acaoProdutoChegou, acaoEntregue, acaoRecebi, acaoAvancarConteudo, statusPelosConteudos, conteudosDaQuantidade,
     ETAPAS, NOME_ETAPA, TIPOS_CONTEUDO, ordemEtapa, conteudoPronto, proximaEtapa, marcoConteudo, rotuloConteudo,

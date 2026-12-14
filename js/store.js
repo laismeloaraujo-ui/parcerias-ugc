@@ -21,7 +21,8 @@
   const agora = () => new Date().toISOString();
   // Fase 3: tabelas novas (cada uma com o mesmo nome no banco e no backup).
   const NOVAS = ['marcas', 'interacoes', 'direitos_uso', 'notas_fiscais', 'biblioteca'];
-  const ITENS = ['interacoes', 'direitos_uso', 'notas_fiscais', 'biblioteca'];
+  const ITENS = ['interacoes', 'direitos_uso', 'notas_fiscais', 'biblioteca', 'metas'];
+  const LOCAIS = [...NOVAS, 'metas']; // tudo que o modo local e o backup guardam além das 4 tabelas originais
   const chaveMarca = (m) => String(m || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const LIMITE_ARQUIVO = 20 * 1024 * 1024;
 
@@ -34,7 +35,7 @@
     _ler() {
       const b = this._lerBruto();
       const d = { parcerias: b.parcerias || [], pagamentos: b.pagamentos || [], conteudos: b.conteudos || [], tarefas: b.tarefas || [] };
-      for (const tb of NOVAS) d[tb] = b[tb] || [];
+      for (const tb of LOCAIS) d[tb] = b[tb] || [];
       // Igual ao banco: toda parceria fica ligada a uma marca (criada pelo nome, se ainda não existir).
       d.parcerias.forEach((p) => this._ligarMarca(d, p));
       return d;
@@ -50,7 +51,7 @@
     }
     _gravar(d) {
       const o = { parcerias: d.parcerias, pagamentos: d.pagamentos, conteudos: d.conteudos || [], tarefas: d.tarefas || [] };
-      for (const tb of NOVAS) o[tb] = d[tb] || [];
+      for (const tb of LOCAIS) o[tb] = d[tb] || [];
       localStorage.setItem(CHAVE, JSON.stringify(o));
     }
     async iniciar() { return true; }
@@ -138,7 +139,7 @@
       const conteudos = (n.conteudos || atual.conteudos).filter((c) => ids.has(c.parceria_id));
       const tarefas = (n.tarefas || atual.tarefas).map((t) => (t.parceria_id && !ids.has(t.parceria_id) ? { ...t, parceria_id: null } : t));
       const novo = { parcerias: parcerias.map((p) => ({ ...p })), pagamentos: n.pagamentos || [], conteudos, tarefas };
-      for (const tb of NOVAS) novo[tb] = Array.isArray(n[tb]) ? n[tb] : atual[tb];
+      for (const tb of LOCAIS) novo[tb] = Array.isArray(n[tb]) ? n[tb] : atual[tb];
       novo.direitos_uso = novo.direitos_uso.filter((x) => ids.has(x.parceria_id));
       novo.notas_fiscais = novo.notas_fiscais.filter((x) => ids.has(x.parceria_id));
       novo.parcerias.forEach((p) => this._ligarMarca(novo, p));
@@ -196,7 +197,7 @@
       try {
         const ant = this.lerCopia();
         const copia = JSON.stringify({ email: email || (ant && ant.email) || '', em: agora(), parcerias: d.parcerias, pagamentos: d.pagamentos, conteudos: d.conteudos || [], tarefas: d.tarefas || [],
-          ...Object.fromEntries(NOVAS.map((tb) => [tb, d[tb] || []])) });
+          ...Object.fromEntries(LOCAIS.map((tb) => [tb, d[tb] || []])) });
         const [usar, outro] = this.manterConectada() ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
         usar.setItem(CHAVE_COPIA, copia); outro.removeItem(CHAVE_COPIA);
       } catch { /* sem espaço ou sem armazenamento: segue sem cópia */ }
@@ -223,6 +224,11 @@
       this.temFase3 = novas.every((r) => !r.error);
       const extra = {};
       NOVAS.forEach((tb, i) => { extra[tb] = novas[i].error ? [] : novas[i].data; });
+      // Migração 005 (metas): se ainda não existir, segue sem.
+      const rm = this.temFase3 ? await this.sb.from('metas').select('*') : { error: { code: 'PGRST205' } };
+      if (rm.error && !tabelaFaltando(rm.error)) throw erroRede(rm.error);
+      this.temFase4 = !rm.error;
+      extra.metas = rm.error ? [] : rm.data.map((x) => ({ ...x, valor: num(x.valor) }));
       extra.interacoes = extra.interacoes.map((x) => ({ ...x, valor_proposto: num(x.valor_proposto) }));
       extra.direitos_uso = extra.direitos_uso.map((x) => ({ ...x, valor: num(x.valor) }));
       extra.notas_fiscais = extra.notas_fiscais.map((x) => ({ ...x, valor: num(x.valor) }));
@@ -276,7 +282,7 @@
       return data;
     }
     async excluirItem(tb, id) {
-      if (!NOVAS.includes(tb)) throw new Error('Tabela desconhecida.');
+      if (!LOCAIS.includes(tb)) throw new Error('Tabela desconhecida.');
       const r = await this.sb.from(tb).delete().eq('id', id); if (r.error) throw erroRede(r.error);
     }
     // Arquivos da biblioteca: pasta privada <id da usuária>/<id do item>/<nome>.
@@ -313,7 +319,7 @@
       let espera;
       const avisar = () => { clearTimeout(espera); espera = setTimeout(fn, 600); };
       const canal = this.sb.channel('mudancas');
-      for (const tb of ['parcerias', 'pagamentos', 'conteudos', 'tarefas', ...(this.temFase3 ? NOVAS : [])]) canal.on('postgres_changes', { event: '*', schema: 'public', table: tb }, avisar);
+      for (const tb of ['parcerias', 'pagamentos', 'conteudos', 'tarefas', ...(this.temFase3 ? NOVAS : []), ...(this.temFase4 ? ['metas'] : [])]) canal.on('postgres_changes', { event: '*', schema: 'public', table: tb }, avisar);
       canal.subscribe();
       return () => this.sb.removeChannel(canal);
     }
@@ -325,6 +331,7 @@
       if (Array.isArray(d.conteudos)) d2.conteudos = d.conteudos.map(({ user_id, updated_at, ...c }) => c);
       if (Array.isArray(d.tarefas)) d2.tarefas = d.tarefas.map(({ user_id, updated_at, ...t }) => t);
       if (this.temFase3) for (const tb of NOVAS) if (Array.isArray(d[tb])) d2[tb] = d[tb].map(({ user_id, updated_at, chave, ...x }) => x);
+      if (this.temFase4 && Array.isArray(d.metas)) d2.metas = d.metas.map(({ user_id, updated_at, ...x }) => x);
       const { error } = await this.sb.rpc('substituir_tudo', { d: d2 });
       if (error) throw erroRede(error);
       if (this.temFase3) {

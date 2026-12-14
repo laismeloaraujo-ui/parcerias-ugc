@@ -445,3 +445,40 @@ label.check input { width: auto; }
   .mc-contato input:nth-child(3), .mc-contato input:nth-child(4) { grid-column: span 1; }
   .pend { flex-wrap: wrap; }
 }
+
+/* ---------- Fase 4: metas, rentabilidade e boas-vindas ---------- */
+.nav-mes { display: inline-flex; align-items: center; gap: 8px; }
+.nav-mes b { min-width: 150px; text-align: center; font-weight: 600; }
+.nav-mes .btn { padding: 6px 12px; }
+.mt-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.mt-card { background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; box-shadow: var(--sombra); display: flex; flex-direction: column; gap: 6px; }
+.mt-card.bateu { border-color: var(--ok); }
+.mt-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mt-topo b { font-size: 14px; color: var(--tinta-2); font-weight: 600; }
+.mt-val { border: 0; background: none; padding: 0; text-align: left; font-size: 26px; font-weight: 600; color: var(--tinta); letter-spacing: -.01em; }
+.mt-val small { font-size: 14px; font-weight: 500; color: var(--tinta-3); }
+.mt-val:hover small { color: var(--vinho); }
+.mt-barra { height: 8px; border-radius: 999px; background: #F1ECE4; overflow: hidden; }
+.mt-barra i { display: block; height: 100%; background: var(--vinho); border-radius: 999px; }
+.mt-card.bateu .mt-barra i { background: var(--ok); }
+.mt-falta { font-size: 13px; color: var(--tinta-2); margin: 0; }
+.mt-comp { font-size: 12px; color: var(--tinta-3); margin: 0; }
+.rent-tabela td, .rent-tabela th { white-space: nowrap; }
+.rent-tabela td:first-child { white-space: normal; min-width: 140px; }
+tr.clicavel { cursor: pointer; }
+tr.clicavel:hover td { background: #FBF8F3; }
+.boas-vindas { background: var(--vinho-claro); border: 1px solid #E8CFD6; border-radius: var(--raio); padding: 16px; margin-bottom: 16px; }
+.boas-vindas h3 { color: var(--vinho); margin-bottom: 8px; }
+.boas-vindas ol { margin: 0 0 10px 18px; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--tinta-2); }
+.boas-vindas .controles { gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .mt-grade { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mt-card { padding: 12px; }
+  .mt-val { font-size: 20px; }
+  .mt-val small { display: block; font-size: 12px; }
+  .nav-mes b { min-width: 0; font-size: 14px; }
+}
+@media (max-width: 400px) { .mt-grade { grid-template-columns: 1fr; } }
+.rent-num { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
+.rent-num > span { display: flex; flex-direction: column; font-size: 11px; color: var(--tinta-3); }
+.rent-num b { font-size: 14px; color: var(--tinta); }

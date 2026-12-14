@@ -289,6 +289,23 @@ if (arqBackup) {
       igual(soma(f.extratoPorMes, (m) => m.total), x.recebidoDinheiro, 'extrato ' + JSON.stringify(per));
     }
   });
+  t('Fase 4 com os dados reais: faturamento das metas e rentabilidade batem com o painel', () => {
+    for (let m = 1; m <= 12; m++) igual(C.resultadosDoMes(d, `2026-${String(m).padStart(2, '0')}`).faturamento.valor, C.resumo(d.parcerias, d.pagamentos, { tipo: 'mes', ano: 2026, n: m }).financeiro.recebidoDinheiro, 'faturamento do mês ' + m);
+    const tudo = C.resumo(d.parcerias, d.pagamentos, { tipo: 'tudo' }).financeiro;
+    const rm = C.rentabilidadePorMarca(d, { tipo: 'tudo' });
+    igual(soma(rm, (x) => x.recebido), tudo.recebidoDinheiro, 'recebido por marca');
+    igual(soma(rm, (x) => x.contratado), tudo.cachesFechados, 'contratado por marca');
+    igual(soma(rm, (x) => x.permutas), C.resumo(d.parcerias, d.pagamentos, { tipo: 'tudo' }).financeiro.recebidoPermuta, 'permutas por marca');
+    for (let m = 1; m <= 12; m++) {
+      const ym = `2026-${String(m).padStart(2, '0')}`;
+      const r = C.resultadosDoMes(d, ym), x = C.resumo(d.parcerias, d.pagamentos, { tipo: 'mes', ano: 2026, n: m });
+      igual(r.contratos.valor, x.listas.doPeriodo.length, 'contratos ' + ym);
+    }
+    const ativas = d.parcerias.filter(C.ativa);
+    igual(soma(Array.from({ length: 24 }, (_, i) => C.mesSomar('2025-01', i)), (ym) => C.resultadosDoMes(d, ym).novas_marcas.valor),
+      new Set(ativas.filter((p) => p.data_fechamento >= '2025-01-01' && p.data_fechamento <= '2026-12-31').map((p) => C.chaveMarca(p.marca))).size
+        - new Set(ativas.filter((p) => p.data_fechamento < '2025-01-01').map((p) => C.chaveMarca(p.marca))).size, 'cada marca nova conta uma vez');
+  });
   const arqAntigo = process.argv[3];
   if (arqAntigo) {
     const A = require(resolve(arqAntigo));
@@ -302,6 +319,75 @@ if (arqBackup) {
     });
   }
 }
+
+console.log('Fase 4: metas, rentabilidade e relatórios');
+const f4 = {
+  parcerias: [
+    P({ id: 'p1', marca: 'Alfa', cache_contratado: 1000, data_fechamento: '2026-11-05', entrega_prevista: '2026-11-20', entrega_efetiva: '2026-11-18', status: 'Finalizada', qtd_videos: 2, plataforma: 'Insta' }),
+    P({ id: 'p2', marca: 'alfa ', cache_contratado: 600, data_fechamento: '2026-12-02', entrega_prevista: '2026-12-05', entrega_efetiva: '2026-12-08', status: 'Entregue', qtd_videos: 1, plataforma: 'insta' }),
+    P({ id: 'p3', marca: 'Beta', formato: 'permuta', valor_produto: 250, produto_efetiva: '2026-12-04', produto_recebido: true, data_fechamento: '2026-12-03', entrega_prevista: '2026-12-10' }),
+    P({ id: 'p4', marca: 'Gama', cache_contratado: 5000, data_fechamento: '2026-12-04', status: 'Cancelada', entrega_efetiva: '2026-12-06', qtd_videos: 9 }),
+  ],
+  pagamentos: [
+    { id: 'q1', parceria_id: 'p1', valor: 500, data: '2026-11-10' },
+    { id: 'q2', parceria_id: 'p1', valor: 500, data: '2026-12-01' },
+    { id: 'q3', parceria_id: 'p2', valor: 200, data: '2026-12-09' },
+    { id: 'q4', parceria_id: 'p4', valor: 50, data: '2026-12-07' },
+  ],
+  conteudos: [
+    { id: 'v1', parceria_id: 'p2', tipo: 'video', etapa: 'postado', postado_em: '2026-12-10' },
+    { id: 'v2', parceria_id: 'p2', tipo: 'video', etapa: 'aprovado' },
+    { id: 'v3', parceria_id: 'p2', tipo: 'story', etapa: 'postado', postado_em: '2026-12-10' },
+    { id: 'v4', parceria_id: 'p4', tipo: 'video', etapa: 'postado', postado_em: '2026-12-10' },
+  ],
+  marcas: [{ id: 'mA', nome: 'Alfa' }, { id: 'mB', nome: 'Beta' }, { id: 'mD', nome: 'Delta' }],
+  interacoes: [
+    { id: 'i1', marca_id: 'mA', tipo: 'proposta', data: '2026-11-25', resumo: 'x' },
+    { id: 'i2', marca_id: 'mD', tipo: 'proposta', data: '2026-12-01', resumo: 'x' },
+    { id: 'i3', marca_id: 'mD', tipo: 'email', data: '2026-12-02', resumo: 'x' },
+  ],
+  metas: [
+    { id: 'm1', mes: '2026-12-01', tipo: 'faturamento', valor: 1000 },
+    { id: 'm2', mes: '2026-12-01', tipo: 'contratos', valor: 4 },
+    { id: 'm3', mes: '2026-11-01', tipo: 'faturamento', valor: 800 },
+  ],
+};
+f4.parcerias.forEach((p) => { p.marca_id = { ALFA: 'mA', BETA: 'mB' }[C.chaveMarca(p.marca)] || null; });
+t('metas de dezembro: resultado, %, falta e mês anterior (cancelada fora, permuta não é faturamento)', () => {
+  const m = Object.fromEntries(C.metasDoMes(f4, '2026-12').map((x) => [x.tipo, x]));
+  igual([m.faturamento.resultado, m.faturamento.meta, m.faturamento.pct, m.faturamento.falta, m.faturamento.anterior, m.faturamento.metaAnterior], [750, 1000, 75, 250, 500, 800], 'faturamento (igual ao Início: dinheiro que entrou, inclusive de cancelada)');
+  igual(m.faturamento.resultado, C.resumo(f4.parcerias, f4.pagamentos, { tipo: 'mes', ano: 2026, n: 12 }).financeiro.recebidoDinheiro, 'bate com o Início');
+  igual([m.contratos.resultado, m.contratos.pct, m.contratos.falta], [2, 50, 2], 'contratos (p4 cancelada fora)');
+  igual(m.novas_marcas.resultado, 1, 'só Beta é nova em dezembro (Alfa já tinha em novembro)');
+  igual(m.videos_produzidos.resultado, 2, 'p2 entregue em 08/12 com 2 vídeos cadastrados (story não conta)');
+  igual(m.videos_publicados.resultado, 1, 'só v1 (v4 é de cancelada, v3 é story)');
+  igual(m.propostas.resultado, 1, 'propostas');
+  igual(m.parcerias_pagas.resultado, 1, 'p1 quitada em 01/12');
+  igual(m.propostas.meta, null, 'sem meta = null, sem inventar');
+  igual(m.faturamento.itens.map((x) => x.g.id), ['q2', 'q3', 'q4'], 'lista por trás do número');
+});
+t('evolução da meta: 6 meses com meta e resultado reais', () => {
+  const e = C.evolucaoMeta(f4, 'faturamento', '2026-12', 3);
+  igual(e.map((x) => [x.mes, x.meta, x.resultado]), [["2026-10", null, 0], ["2026-11", 800, 500], ["2026-12", 1000, 750]], 'evolução');
+});
+t('rentabilidade por marca: nomes iguais juntos, ticket, ticket por vídeo, tempo de recebimento', () => {
+  const r = Object.fromEntries(C.rentabilidadePorMarca(f4, { tipo: 'tudo' }).map((x) => [x.nome, x]));
+  igual(Object.keys(r).sort(), ['Alfa', 'Beta'], 'cancelada (Gama) fora');
+  const a = r.Alfa;
+  igual([a.campanhas, a.contratado, a.recebido, a.pendente, a.ticketMedio, a.ticketVideo, a.recorrente, a.tempoMedio, a.videos],
+    [2, 1600, 1200, 400, 800, 400, true, 13, 4], 'Alfa');
+  igual([r.Beta.recebido, r.Beta.permutas, r.Beta.ticketMedio, r.Beta.tempoMedio], [0, 250, null, null], 'Beta: permuta não vira faturamento');
+});
+t('relatórios: recorrentes, conversão de propostas, prazo e plataforma', () => {
+  const r = C.relatoriosFase4(f4, { tipo: 'ano', ano: 2026 }, HOJE);
+  const dez = r.mensal.find((x) => x.mes === '2026-12');
+  igual([dez.marcasNovas, dez.marcasRecorrentes, dez.produzidos, dez.publicados], [1, 1, 2, 1], 'dezembro');
+  igual([r.conversao.length, r.convertidas], [2, 1], 'Alfa fechou depois da proposta, Delta não');
+  igual([r.prazo.comPrazo, r.prazo.noPrazo.map((p) => p.id), r.prazo.entreguesAtrasadas.map((x) => [x.p.id, x.dias]), r.prazo.emAtraso.map((x) => [x.p.id, x.dias])],
+    [3, ['p1'], [['p2', 3]], [['p3', 4]]], 'prazo');
+  igual(r.plataformas.map((x) => [x.nome, x.campanhas, x.recebido]), [['Insta', 2, 1200], ['Não informada', 1, 0]], 'plataforma (Insta e insta juntas)');
+  igual(r.ticketVideo, 1600 / 4, 'ticket por vídeo');
+});
 
 console.log(`\n${ok} ok, ${falhas} falha(s)`);
 process.exit(falhas ? 1 : 0);

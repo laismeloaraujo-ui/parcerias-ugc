@@ -35,7 +35,7 @@
     $$('[data-tf]').forEach((b) => b.addEventListener('click', () => { UI.prefs.tfFiltro = b.dataset.tf; salvarPrefs(); UI.render(); }));
   }
 
-  /* Tela "Mais" (só no celular): atalhos para as outras seções. */
+  /* Tela "Mais": atalhos para todas as seções que não cabem no menu. */
   function telaMais() {
     return `
       <div class="cabecalho-secao"><div><h2>Mais</h2></div></div>
@@ -43,10 +43,11 @@
         <button type="button" class="kpi clicavel" data-ir="producao"><div class="val">Produção</div><div class="det">funil por etapa e calendário editorial</div></button>
         <button type="button" class="kpi clicavel" data-ir="financas"><div class="val">Finanças</div><div class="det">previsão de caixa, extrato, marcas e plataformas</div></button>
         <button type="button" class="kpi clicavel" data-ir="marcas"><div class="val">Marcas</div><div class="det">contatos, conversas e follow-ups</div></button>
+        <button type="button" class="kpi clicavel" data-ir="metas"><div class="val">Metas</div><div class="det">meta do mês, resultado, quanto falta e evolução</div></button>
         <button type="button" class="kpi clicavel" data-ir="direitos"><div class="val">Direitos de uso</div><div class="det">até quando cada marca pode usar seu conteúdo</div></button>
         <button type="button" class="kpi clicavel" data-ir="biblioteca"><div class="val">Biblioteca</div><div class="det">briefings, roteiros, legendas e arquivos</div></button>
         <button type="button" class="kpi clicavel" data-ir="painel"><div class="val">Painel</div><div class="det">números por mês, trimestre, semestre ou ano</div></button>
-        <button type="button" class="kpi clicavel" data-ir="relatorios"><div class="val">Relatórios</div><div class="det">gráficos, marcas, plataformas e pendências</div></button>
+        <button type="button" class="kpi clicavel" data-ir="relatorios"><div class="val">Relatórios</div><div class="det">rentabilidade por marca, produção, prazos e plataformas</div></button>
         <button type="button" class="kpi clicavel" data-ir="ajustes"><div class="val">Ajustes</div><div class="det">backup, planilha, conta e senha</div></button>
       </div>`;
   }

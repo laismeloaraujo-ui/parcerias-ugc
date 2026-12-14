@@ -28,10 +28,14 @@
     const pm = attrPeriodo(mes), pt = attrPeriodo({ tipo: 'tudo' });
 
     UI.__previstos = previstos;
+    // Metas do mês (só as que você definiu).
+    const metas = UI.temFase4() ? C.metasDoMes(d, hoje.slice(0, 7)).filter((x) => x.meta != null) : [];
+    const fmtMeta = (x, v) => (x.formato === 'dinheiro' ? brl(v) : String(Math.round(v)));
     return `
       <div class="cabecalho-secao">
         <div><h2>Início</h2><p class="dica">${esc(dataLonga.charAt(0).toUpperCase() + dataLonga.slice(1))}${urgentes ? ` · <b class="txt-alerta">${urgentes} ${urgentes === 1 ? 'item atrasado ou para hoje' : 'itens atrasados ou para hoje'}</b>` : ' · nada atrasado'}</p></div>
       </div>
+      ${!UI.prefs.boasVindasVista ? htmlBoasVindas() : ''}
       ${!d.parcerias.length ? '<div class="caixa-info"><h3>Nenhuma parceria ainda</h3><p>Toque em <b>ADICIONAR PARCERIA</b> para começar.</p></div>' : ''}
       <div class="grade-kpi">
         <button type="button" class="kpi destaque clicavel" data-numero="recebido" ${pm}><div class="rot">Recebido em ${esc(nomeMes)}</div><div class="val num">${brl(r.recebidoDinheiro)}</div><div class="det">seu faturamento do mês · ver de onde veio ›</div></button>
@@ -41,6 +45,12 @@
         <button type="button" class="kpi clicavel" data-numero="contratos" ${pm}><div class="rot">Contratos de ${esc(nomeMes)}</div><div class="val num">${brl(r.cachesFechados)}</div><div class="det">${r.qtdCachesFechados} com cachê fechados no mês ›</div></button>
         <button type="button" class="kpi clicavel" data-numero="entregas" ${pt}><div class="rot">Entregas pendentes</div><div class="val num">${geral.producao.entregasPendentes}</div><div class="det">parcerias ainda não entregues ›</div></button>
       </div>
+
+      ${metas.length ? `<h3 class="secao-titulo">Metas de ${esc(nomeMes)} <a href="#" class="btn-texto" data-ir="metas">ver metas ›</a></h3>
+      <div class="mt-grade mt-mini">${metas.map((x) => { const pct = Math.min(100, x.pct); const bateu = x.resultado >= x.meta; return `<button type="button" class="mt-card clicavel ${bateu ? 'bateu' : ''}" data-ir="metas" style="text-align:left">
+        <div class="mt-topo"><b>${esc(x.nome)}</b><span class="etq ${bateu ? 'st-final' : ''}">${x.pct}%</span></div>
+        <div class="num" style="font-weight:600">${fmtMeta(x, x.resultado)} <small style="color:var(--tinta-3);font-weight:500">de ${fmtMeta(x, x.meta)}</small></div>
+        <div class="mt-barra"><i style="width:${pct}%"></i></div></button>`; }).join('')}</div>` : ''}
 
       <div class="titulo-com-botao"><h3 class="secao-titulo">O que preciso resolver</h3><button type="button" class="btn" id="nova-tarefa-inicio">+ Tarefa</button></div>
       ${UI.htmlPendenciasAgrupadas(pend, { limite: 6 })}
@@ -62,8 +72,23 @@
       </div>`;
   }
 
+  // Guia de boas-vindas (aparece até você fechar; dá para ver de novo em Ajustes).
+  function htmlBoasVindas() {
+    return `<div class="boas-vindas">
+      <h3>Bem-vinda ao Meu Universo UGC ✨</h3>
+      <ol>
+        <li><b>Cadastre uma vez:</b> toque em <b>Adicionar parceria</b> com marca, valores e datas. Tudo (agenda, finanças, relatórios) se atualiza sozinho.</li>
+        <li><b>Resolva com um toque:</b> em "O que preciso resolver" use <b>Recebi</b>, <b>Entreguei</b>, <b>Chegou</b> e <b>Feita</b>. Errou? Toque em <b>Desfazer</b>.</li>
+        <li><b>Toque nos números:</b> cada valor abre a lista exata que forma aquele número.</li>
+        <li><b>Acompanhe o mês:</b> defina suas <a href="#" data-ir="metas">Metas</a> e veja a rentabilidade de cada marca em <a href="#" data-ir="relatorios">Relatórios</a>.</li>
+      </ol>
+      <div class="controles"><button type="button" class="btn btn-principal" id="bv-fechar">Entendi</button><span class="dica">Faturamento é só o dinheiro que entrou. Permuta e previsão aparecem separadas.</span></div>
+    </div>`;
+  }
+
   function ligarInicio() {
     const $ = UI.$, $$ = UI.$$;
+    if ($('#bv-fechar')) $('#bv-fechar').addEventListener('click', () => { UI.prefs.boasVindasVista = true; UI.salvarPrefs(); UI.render(); });
     $('#nova-tarefa-inicio').addEventListener('click', () => UI.abrirTarefa(null));
     $('#kpi-previsto').addEventListener('click', () => {
       const idx = C.indexarPagamentos(UI.dados.pagamentos);

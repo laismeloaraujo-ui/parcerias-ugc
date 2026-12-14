@@ -6,18 +6,23 @@
   /* ---------- navegação ---------- */
   const TELAS = {
     inicio: [UI.telaInicio, UI.ligarInicio], agenda: [UI.telaAgenda, UI.ligarAgenda], tarefas: [UI.telaTarefas, UI.ligarTarefas],
-    painel: [UI.telaPainel], parcerias: [UI.telaParcerias, UI.ligarParcerias], relatorios: [UI.telaRelatorios],
+    painel: [UI.telaPainel], parcerias: [UI.telaParcerias, UI.ligarParcerias], relatorios: [UI.telaRelatorios, UI.ligarRelatorios],
     ajustes: [UI.telaAjustes, UI.ligarAjustes], mais: [UI.telaMais],
     producao: [UI.telaProducao, UI.ligarProducao], financas: [UI.telaFinancas, UI.ligarFinancas],
     marcas: [UI.telaMarcas, UI.ligarMarcas], biblioteca: [UI.telaBiblioteca, UI.ligarBiblioteca], direitos: [UI.telaDireitos, UI.ligarDireitos],
+    metas: [UI.telaMetas, UI.ligarMetas],
   };
-  const NO_MAIS = ['mais', 'producao', 'financas', 'marcas', 'biblioteca', 'direitos', 'painel', 'relatorios', 'ajustes']; // no celular, ficam dentro de "Mais"
+  const NO_MAIS = ['mais', 'producao', 'financas', 'marcas', 'metas', 'biblioteca', 'direitos', 'painel', 'relatorios', 'ajustes']; // no celular, ficam dentro de "Mais"
   function render() {
     const [tela, ligar] = TELAS[UI.prefs.aba] || TELAS.inicio;
     const el = $('#conteudo'); el.innerHTML = tela();
     ligarPeriodo(el);
     if (ligar) ligar();
-    $$('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === UI.prefs.aba || (b.dataset.aba === 'mais' && NO_MAIS.includes(UI.prefs.aba))));
+    // Em cada menu: marca a seção aberta; se ela não está nesse menu, marca "Mais".
+    $$('.abas, .abas-baixo').forEach((nav) => {
+      const tem = !!nav.querySelector(`[data-aba="${UI.prefs.aba}"]`);
+      $$('[data-aba]', nav).forEach((b) => b.classList.toggle('ativa', b.dataset.aba === UI.prefs.aba || (!tem && b.dataset.aba === 'mais' && NO_MAIS.includes(UI.prefs.aba))));
+    });
     $$('[data-rel]', el).forEach((b) => b.addEventListener('click', () => { UI.prefs.relModo = b.dataset.rel; salvarPrefs(); render(); }));
     ligarDicas();
     // O botão grande de adicionar parceria só aparece onde faz sentido (no celular ele cobre a tela).
@@ -61,7 +66,7 @@
     const c = S.lerCopia ? S.lerCopia() : null;
     if (!c || !Array.isArray(c.parcerias)) return false;
     UI.dados = { parcerias: c.parcerias, pagamentos: c.pagamentos || [], conteudos: c.conteudos || [], tarefas: c.tarefas || [],
-      marcas: c.marcas || [], interacoes: c.interacoes || [], direitos_uso: c.direitos_uso || [], notas_fiscais: c.notas_fiscais || [], biblioteca: c.biblioteca || [] };
+      marcas: c.marcas || [], interacoes: c.interacoes || [], direitos_uso: c.direitos_uso || [], notas_fiscais: c.notas_fiscais || [], biblioteca: c.biblioteca || [], metas: c.metas || [] };
     UI.somenteLeitura = true;
     if (c.email) $('#sub-usuaria').textContent = c.email;
     const quando = new Date(c.em);

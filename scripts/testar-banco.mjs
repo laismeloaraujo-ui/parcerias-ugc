@@ -240,6 +240,7 @@ await t('migração cria as marcas das parcerias que já existiam e liga cada pa
     ('${CAROL}', 'Água Viva', '2026-02-01', '2026-02-01'), ('${CAROL}', 'AGUA VIVA', '2025-12-01', '2025-12-01')`);
   await db.exec('alter table public.parcerias enable trigger parcerias_ligar_marca');
   await db.exec(sql('migracoes/004-marcas-biblioteca-direitos-notas.sql'));
+  for (const m of migracoes.filter((x) => x > '004')) await db.exec(sql('migracoes/' + m)); // as seguintes por cima, como no banco real
   const ms = await marcasDe(CAROL);
   igual(ms.map((m) => [m.nome, m.etapa]).sort(), [['gota pura', 'parceira'], ['Água Viva', 'parceira']].sort(), 'marcas (nome da parceria mais recente)');
   const ps = await como(CAROL, (q) => q('select count(*)::int n, count(marca_id)::int ligadas, min(updated_at)::date::text u from parcerias'));
@@ -317,6 +318,38 @@ await t('backup novo volta igual; apagar tudo zera todas as partes', async () =>
   const vazio = {}; for (const tb of tabs) vazio[tb] = [];
   const z = await como(CAROL, (q) => q('select substituir_tudo($1) as r', [JSON.stringify(vazio)]));
   igual(tabs.map((tb) => z[0].r[tb]), tabs.map(() => 0), 'zerado');
+});
+
+/* ---------- Fase 4: metas (migração 005) ---------- */
+await t('metas: uma por mês e tipo, dia 1, valor positivo; editar pela mesma chave', async () => {
+  await como(ANA, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-01', 'faturamento', 3000)`));
+  await erroEsperado(() => como(ANA, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-01', 'faturamento', 10)`)), 'duplicate');
+  await erroEsperado(() => como(ANA, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-15', 'contratos', 2)`)), 'check');
+  await erroEsperado(() => como(ANA, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-01', 'contratos', 0)`)), 'check');
+  await erroEsperado(() => como(ANA, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-01', 'inventado', 2)`)), 'check');
+  await como(ANA, (q) => q(`insert into metas (mes, tipo, valor) values ('2026-12-01', 'faturamento', 3500) on conflict (user_id, mes, tipo) do update set valor = excluded.valor`));
+  const [m] = await como(ANA, (q) => q(`select valor::float v from metas where tipo = 'faturamento'`));
+  igual(m.v, 3500, 'editada');
+});
+await t('metas: Bia não vê nem altera as da Ana; anônimo não vê', async () => {
+  const [v] = await como(BIA, (q) => q('select count(*)::int n from metas'));
+  igual(v.n, 0, 'Bia não vê');
+  const [m] = await como(ANA, (q) => q('select id from metas limit 1'));
+  const r = await como(BIA, (q) => q(`update metas set valor = 1 where id = $1 returning id`, [m.id]));
+  igual(r.length, 0, 'update da Bia não pega nada');
+  await erroEsperado(() => como(BIA, (q) => q(`insert into metas (user_id, mes, tipo, valor) values ('${ANA}', '2027-01-01', 'contratos', 2)`)), 'row-level security');
+  await erroEsperado(() => como(null, (q) => q('select * from metas')), 'permission denied');
+});
+await t('metas no backup: backup antigo mantém; novo volta igual; apagar tudo zera', async () => {
+  const pega = (tb) => como(ANA, (q) => q(`select * from ${tb}`));
+  const antigo = { parcerias: await pega('parcerias'), pagamentos: await pega('pagamentos') };
+  let r = await como(ANA, (q) => q('select substituir_tudo($1) as r', [JSON.stringify(antigo)]));
+  igual(r[0].r.metas, 1, 'backup sem metas mantém');
+  const metas = await pega('metas');
+  r = await como(ANA, (q) => q('select substituir_tudo($1) as r', [JSON.stringify({ ...antigo, metas: [...metas, { mes: '2027-01-01', tipo: 'contratos', valor: 5 }] })]));
+  igual(r[0].r.metas, 2, 'backup com metas');
+  r = await como(ANA, (q) => q('select substituir_tudo($1) as r', [JSON.stringify({ parcerias: [], pagamentos: [], metas: [] })]));
+  igual(r[0].r.metas, 0, 'apagar tudo');
 });
 
 await t('restaurar o backup real da planilha (contagens batem)', async () => {

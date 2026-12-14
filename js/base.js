@@ -16,7 +16,7 @@ window.UI = window.UI || {};
   const PLATAFORMAS_PADRAO = ['Instagram', 'TikTok', 'Noovid', 'MIS', 'Conty', 'Yougroup', 'Insight'];
 
   /* ---------- estado ---------- */
-  UI.dados = { parcerias: [], pagamentos: [], conteudos: [], tarefas: [], marcas: [], interacoes: [], direitos_uso: [], notas_fiscais: [], biblioteca: [] };
+  UI.dados = { parcerias: [], pagamentos: [], conteudos: [], tarefas: [], marcas: [], interacoes: [], direitos_uso: [], notas_fiscais: [], biblioteca: [], metas: [] };
   UI.prefs = lerPrefs();
   function lerPrefs() {
     const base = { aba: 'inicio', periodo: { tipo: 'ano', ano: new Date().getFullYear(), n: 1 }, vista: 'cards', status: 'todos', formato: 'todos', busca: '', relModo: 'contratado' };

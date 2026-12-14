@@ -51,10 +51,10 @@ const marcasCad = [...marcas.map((m) => ({ id: mIds[m], nome: m, etapa: 'parceir
   { id: id(9102), nome: 'Kiwi Kids', etapa: 'sem_retorno', contatos: [] }];
 parcerias.forEach((p) => { p.marca_id = mIds[p.marca]; });
 const interacoes = [
-  { id: id(9200), marca_id: id(9100), data: dia(12, 2), tipo: 'email', resumo: 'Mandei mídia kit e proposta de 2 vídeos', valor_proposto: 900, followup: dia(12, 10), followup_feito: false },
+  { id: id(9200), marca_id: id(9100), data: dia(12, 2), tipo: 'proposta', resumo: 'Mandei mídia kit e proposta de 2 vídeos', valor_proposto: 900, followup: dia(12, 10), followup_feito: false },
   { id: id(9201), marca_id: id(9100), data: dia(11, 20), tipo: 'mensagem', resumo: 'Marca respondeu o direct pedindo valores', valor_proposto: null, followup: null, followup_feito: false },
   { id: id(9202), marca_id: id(9101), data: dia(12, 12), tipo: 'mensagem', resumo: 'Primeiro contato com a agência', valor_proposto: null, followup: dia(12, 16), followup_feito: false },
-  { id: id(9203), marca_id: mIds['Casa Lume'], data: dia(12, 5), tipo: 'reuniao', resumo: 'Call sobre campanha de verão', valor_proposto: 1500, followup: dia(12, 18), followup_feito: false }];
+  { id: id(9203), marca_id: mIds['Casa Lume'], data: dia(12, 5), tipo: 'proposta', resumo: 'Proposta da campanha de verão', valor_proposto: 1500, followup: dia(12, 18), followup_feito: false }];
 const pagas = parcerias.filter((p) => p.formato !== 'permuta' && p.status !== 'Cancelada');
 const direitos_uso = [
   { id: id(9300), parceria_id: pagas[0].id, conteudo_id: null, tipo: 'anuncio', descricao: 'Meta Ads', inicio: dia(9, 1), fim: dia(12, 1), valor: 300, renovacao_de: null, encerrado: false },
@@ -66,4 +66,11 @@ const biblioteca = [
   { id: id(9500), tipo: 'briefing', titulo: 'Briefing campanha de verão', marca_id: mIds['Casa Lume'], parceria_id: null, texto: 'Mostrar o produto na rotina da manhã. Tom leve, luz natural. Evitar falar de preço.', link: null },
   { id: id(9501), tipo: 'legenda', titulo: 'Legenda padrão com cupom', marca_id: null, parceria_id: null, texto: 'Testei e amei! Use o cupom CUPOM10 para 10% off. #publi', link: null },
   { id: id(9502), tipo: 'referencia', titulo: 'Referência de transição', marca_id: null, parceria_id: null, texto: null, link: 'https://exemplo.com/referencia' }];
-console.log(JSON.stringify({ parcerias, pagamentos, conteudos, tarefas, marcas: marcasCad, interacoes, direitos_uso, notas_fiscais, biblioteca }));
+// Fase 4 (fictício): metas de novembro e dezembro.
+const metas = [
+  { id: id(9600), mes: dia(12, 1), tipo: 'faturamento', valor: 3000 },
+  { id: id(9601), mes: dia(12, 1), tipo: 'contratos', valor: 6 },
+  { id: id(9602), mes: dia(12, 1), tipo: 'propostas', valor: 4 },
+  { id: id(9603), mes: dia(11, 1), tipo: 'faturamento', valor: 2500 },
+  { id: id(9604), mes: dia(11, 1), tipo: 'contratos', valor: 5 }];
+console.log(JSON.stringify({ parcerias, pagamentos, conteudos, tarefas, marcas: marcasCad, interacoes, direitos_uso, notas_fiscais, biblioteca, metas }));
