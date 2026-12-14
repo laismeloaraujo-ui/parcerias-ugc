@@ -4,21 +4,30 @@
   const { $, $$, esc, aviso, salvarPrefs, ligarPeriodo, ligarDicas } = UI;
 
   /* ---------- navegação ---------- */
-  const TELAS = { painel: [UI.telaPainel], parcerias: [UI.telaParcerias, UI.ligarParcerias], relatorios: [UI.telaRelatorios], ajustes: [UI.telaAjustes, UI.ligarAjustes] };
+  const TELAS = {
+    inicio: [UI.telaInicio, UI.ligarInicio], agenda: [UI.telaAgenda, UI.ligarAgenda], tarefas: [UI.telaTarefas, UI.ligarTarefas],
+    painel: [UI.telaPainel], parcerias: [UI.telaParcerias, UI.ligarParcerias], relatorios: [UI.telaRelatorios],
+    ajustes: [UI.telaAjustes, UI.ligarAjustes], mais: [UI.telaMais],
+  };
+  const NO_MAIS = ['mais', 'painel', 'relatorios', 'ajustes']; // no celular, ficam dentro de "Mais"
   function render() {
-    const [tela, ligar] = TELAS[UI.prefs.aba] || TELAS.painel;
+    const [tela, ligar] = TELAS[UI.prefs.aba] || TELAS.inicio;
     const el = $('#conteudo'); el.innerHTML = tela();
     ligarPeriodo(el);
     if (ligar) ligar();
-    $$('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === UI.prefs.aba));
+    $$('[data-aba]').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === UI.prefs.aba || (b.dataset.aba === 'mais' && NO_MAIS.includes(UI.prefs.aba))));
     $$('[data-rel]', el).forEach((b) => b.addEventListener('click', () => { UI.prefs.relModo = b.dataset.rel; salvarPrefs(); render(); }));
     ligarDicas();
+    // O botão grande de adicionar parceria só aparece onde faz sentido (no celular ele cobre a tela).
+    $('#btn-adicionar').hidden = !!UI.somenteLeitura || !['inicio', 'parcerias', 'painel'].includes(UI.prefs.aba);
   }
   document.addEventListener('click', (e) => {
     const ab = e.target.closest('[data-abrir]');
     if (ab && !e.target.closest('dialog')) { const p = UI.dados.parcerias.find((x) => x.id === ab.dataset.abrir); if (p) UI.abrirFormulario(p); }
   });
-  $$('[data-aba]').forEach((b) => b.addEventListener('click', () => { UI.prefs.aba = b.dataset.aba; salvarPrefs(); render(); scrollTo(0, 0); }));
+  function irPara(aba) { UI.prefs.aba = aba; salvarPrefs(); render(); scrollTo(0, 0); }
+  $$('[data-aba]').forEach((b) => b.addEventListener('click', () => irPara(b.dataset.aba)));
+  document.addEventListener('click', (e) => { const a = e.target.closest('[data-ir]'); if (a) { e.preventDefault(); irPara(a.dataset.ir); } });
   $('#btn-adicionar').addEventListener('click', () => UI.abrirFormulario(null));
 
   async function recarregar() {
@@ -26,11 +35,30 @@
     if (S.guardarCopia) S.guardarCopia(UI.dados);
   }
 
+  /* ---------- sincronização: o que muda em outro aparelho aparece aqui ---------- */
+  // Com uma janela aberta (você editando), espera ela fechar para não atrapalhar.
+  let mudouLaFora = false;
+  async function atualizarDeFora() {
+    if (UI.somenteLeitura) return;
+    if ($('#janela').open) { mudouLaFora = true; return; }
+    mudouLaFora = false;
+    const antes = JSON.stringify(UI.dados);
+    try { await recarregar(); } catch { return; }
+    if (JSON.stringify(UI.dados) !== antes) { const y = scrollY; render(); scrollTo(0, y); }
+  }
+  $('#janela').addEventListener('close', () => { if (mudouLaFora) atualizarDeFora(); });
+  // Ao voltar para o app (depois de usar outro app no celular), confere se algo mudou.
+  let saiuEm = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saiuEm = Date.now();
+    else if (saiuEm && Date.now() - saiuEm > 20000) atualizarDeFora();
+  });
+
   // Sem internet: abre a última cópia guardada neste aparelho, só para consulta.
   function abrirCopiaOffline() {
     const c = S.lerCopia ? S.lerCopia() : null;
     if (!c || !Array.isArray(c.parcerias)) return false;
-    UI.dados = { parcerias: c.parcerias, pagamentos: c.pagamentos || [] };
+    UI.dados = { parcerias: c.parcerias, pagamentos: c.pagamentos || [], conteudos: c.conteudos || [], tarefas: c.tarefas || [] };
     UI.somenteLeitura = true;
     if (c.email) $('#sub-usuaria').textContent = c.email;
     const quando = new Date(c.em);
@@ -73,6 +101,7 @@
             confirm(`Encontrei ${local.parcerias.length} parcerias salvas neste aparelho.\n\nEnviar todas para a sua conta? Assim elas aparecem em qualquer aparelho.`)) {
           await S.substituirTudo(local); await recarregar(); aviso('Dados enviados para a sua conta.');
         }
+        S.ouvirMudancas(atualizarDeFora);
       }
     } catch (err) { $('#conteudo').innerHTML = `<div class="caixa-info"><h3>Não foi possível abrir os dados</h3><p>${esc(err.message)}</p></div>`; return; }
     render();
@@ -81,4 +110,5 @@
   UI.render = render;
   UI.recarregar = recarregar;
   UI.abrirCopiaOffline = abrirCopiaOffline; // usado nos testes
+  UI.atualizarDeFora = atualizarDeFora;
 })(window.UI);

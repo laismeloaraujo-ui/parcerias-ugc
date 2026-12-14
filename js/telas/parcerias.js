@@ -52,7 +52,7 @@
       el.innerHTML = resumo + `<div class="grade-cards">${lista.map((p) => `
         <button class="card" data-abrir="${p.id}">
           <div class="l1"><div><h3>${esc(p.marca)}</h3><div class="meta">${dataBR(p.data_fechamento)}${p.data_aproximada ? ' (aprox.)' : ''} · ${esc(p.plataforma || 'Plataforma?')}${p.recorrencia === 'recorrente' ? ' · recorrente' : ''}</div></div>${etqFormato(p.formato)}</div>
-          <div class="etqs">${etqStatus(p)}${etqAlertas(p, al)}</div>
+          <div class="etqs">${etqStatus(p)}${etqAlertas(p, al)}${etqConteudos(p)}</div>
           <div class="vals num">
             <div><small>Cachê</small><b>${C.temCache(p) ? brl(p.cache_contratado) : '—'}</b></div>
             <div><small>Recebido</small><b>${C.temCache(p) ? brl(C.recebidoDe(p, idx)) : '—'}</b></div>
@@ -70,6 +70,11 @@
         <tfoot><tr><td colspan="5">Total (${lista.length})</td><td class="dir num">${tot.v}</td><td class="dir num">${tot.st}</td><td class="dir num">${tot.f}</td><td class="dir num">${brl(tot.c)}</td><td class="dir num">${brl(tot.r)}</td><td class="dir num">${brl(tot.s)}</td><td class="dir num">${brl(tot.pr)}</td><td></td></tr></tfoot>
       </table></div><p class="dica" style="font-size:12px;color:var(--tinta-3)">* data aproximada: a planilha só tinha o mês.</p>`;
     }
+  }
+  function etqConteudos(p) {
+    const l = (UI.dados.conteudos || []).filter((c) => c.parceria_id === p.id); if (!l.length) return '';
+    const prontos = l.filter(C.conteudoPronto).length;
+    return `<span class="etq ${prontos === l.length ? 'st-final' : ''}">▶ ${prontos}/${l.length} conteúdos</span>`;
   }
   function ligarParcerias() {
     $('#busca').addEventListener('input', (e) => { UI.prefs.busca = e.target.value; renderLista(); });

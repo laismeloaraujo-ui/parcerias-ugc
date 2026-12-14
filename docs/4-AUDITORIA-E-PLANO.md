@@ -125,6 +125,12 @@ Isso será verificado assim que o projeto for reativado.
 - Parceria com conteúdos individuais, novos campos (nome da campanha, contato, briefing, data de gravação e de aprovação) e a barra de progresso.
 - Sincronização em tempo real entre aparelhos.
 
+**O que foi feito na Fase 1 (dezembro de 2026):**
+- Migração 002 (só acrescenta): tabelas `conteudos` e `tarefas` com RLS, gravação de parceria + recebimentos + conteúdos numa operação só, restaurar backup incluindo conteúdos e tarefas (backup antigo não apaga os novos) e tempo real.
+- Página **Início**, **Agenda** (mês/semana/dia), **Tarefas** (manuais + automáticas), **Conteúdos** na parceria, ações de um toque com **Desfazer**, números clicáveis no Início e no Painel, sincronização entre aparelhos.
+- Testes: `scripts/testar-banco.mjs` (25 testes do banco), `scripts/testar-calculos.mjs` (17 testes das regras; com os dados reais confere 40 períodos e que os números antigos não mudaram).
+- Ficou para depois: tabela de marcas e contatos (vai junto do CRM, na Fase 3), prioridade e "adiar" nas tarefas, campos novos na parceria (nome da campanha, contato, briefing, data de aprovação) e o botão "adicionar link".
+
 ### Fase 2: calendário editorial, funil e financeiro
 - Calendário editorial (por mês e semana) com status, legenda, horário e link.
 - Funil de produção em quadro (arrastar no computador, botões no celular) e em lista.

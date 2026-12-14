@@ -24,4 +24,20 @@ for (let i = 1; i <= 40; i++) {
   if (f !== 'permuta' && i % 2 === 0) pagamentos.push({ id: id(1000 + i), parceria_id: p.id, valor: Math.round(p.cache_contratado / 2), data: dia(Math.min(12, m + 1), 3), observacao: '50% antes' });
   if (f !== 'permuta' && i % 4 === 0) pagamentos.push({ id: id(2000 + i), parceria_id: p.id, valor: p.cache_contratado - Math.round(p.cache_contratado / 2), data: dia(12, 1), observacao: null });
 }
-console.log(JSON.stringify({ parcerias, pagamentos }));
+// Conteúdos e tarefas (Fase 1), com datas em volta de meados de dezembro de 2026.
+const etapas = ['a_fazer', 'roteiro', 'gravacao', 'edicao', 'aprovacao', 'ajustes', 'aprovado', 'postado'];
+const conteudos = [], tarefas = [];
+let nc = 1;
+for (const p of parcerias.filter((x, i) => i % 3 !== 2 && !['Finalizada', 'Cancelada'].includes(x.status)).slice(0, 12)) {
+  for (let v = 0; v < (p.qtd_videos || 1); v++) {
+    const e = etapas[(nc * 3) % etapas.length];
+    conteudos.push({ id: id(5000 + nc), parceria_id: p.id, tipo: v === 2 ? 'story' : 'video', titulo: null, etapa: e, ordem: v + 1,
+      gravacao_prevista: dia(12, 8 + (nc % 12)), entrega_prevista: dia(12, 12 + (nc % 14)), postagem_prevista: nc % 2 ? dia(12, 15 + (nc % 13)) : null,
+      postado_em: e === 'postado' ? dia(12, 10 + (nc % 4)) : null, link: null, observacoes: null });
+    nc++;
+  }
+}
+const titulos = ['Enviar nota fiscal', 'Responder briefing', 'Comprar fundo para gravação', 'Cobrar pagamento', 'Mandar roteiro para aprovação', 'Separar looks'];
+titulos.forEach((t, i) => tarefas.push({ id: id(8000 + i), titulo: t, data: i === 5 ? null : dia(12, 11 + i * 2), hora: i % 2 ? '10:00' : null,
+  parceria_id: i < 3 ? parcerias[i * 4].id : null, feita: i === 0, feita_em: i === 0 ? '2026-12-11T15:00:00.000Z' : null, observacoes: null }));
+console.log(JSON.stringify({ parcerias, pagamentos, conteudos, tarefas }));

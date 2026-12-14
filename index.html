@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilo.css?v=8">
+  <link rel="stylesheet" href="css/estilo.css?v=9">
 </head>
 <body>
   <header class="topo">
@@ -21,8 +21,11 @@
         <div><h1>Meu Universo UGC</h1><p class="sub" id="sub-usuaria">Gestão de parcerias e finanças</p></div>
       </div>
       <nav class="abas" aria-label="Seções">
-        <button data-aba="painel" class="ativa">Painel</button>
+        <button data-aba="inicio" class="ativa">Início</button>
+        <button data-aba="agenda">Agenda</button>
         <button data-aba="parcerias">Parcerias</button>
+        <button data-aba="tarefas">Tarefas</button>
+        <button data-aba="painel">Painel</button>
         <button data-aba="relatorios">Relatórios</button>
         <button data-aba="ajustes">Ajustes</button>
       </nav>
@@ -34,25 +37,30 @@
   <button class="fab" id="btn-adicionar" aria-label="Adicionar parceria"><span aria-hidden="true">+</span><b>ADICIONAR PARCERIA</b></button>
 
   <nav class="abas-baixo" aria-label="Seções">
-    <button data-aba="painel" class="ativa"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zm0 7h6v-5H4zm10 0h6v-9h-6zm0-16v5h6V4z"/></svg>Painel</button>
+    <button data-aba="inicio" class="ativa"><svg viewBox="0 0 24 24"><path d="M12 3 3 10.5V21h6.5v-6h5v6H21V10.5z"/></svg>Início</button>
+    <button data-aba="agenda"><svg viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v17H4V4h3zm-1 7v10h12V9zm2 2h3v3H8z"/></svg>Agenda</button>
     <button data-aba="parcerias"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>Parcerias</button>
-    <button data-aba="relatorios"><svg viewBox="0 0 24 24"><path d="M5 20V10h3v10zm5.5 0V4h3v16zM16 20v-7h3v7z"/></svg>Relatórios</button>
-    <button data-aba="ajustes"><svg viewBox="0 0 24 24"><path d="M12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7zm7.4-2.6.1-.9-.1-.9 2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.6-.9L15 3.5h-4l-.4 2.6a7 7 0 0 0-1.6.9l-2.4-1-2 3.4 2 1.6-.1.9.1.9-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.6.9l.4 2.6h4l.4-2.6a7 7 0 0 0 1.6-.9l2.4 1 2-3.4z"/></svg>Ajustes</button>
+    <button data-aba="tarefas"><svg viewBox="0 0 24 24"><path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L21 7.5l-1.4-1.4zM3 4h12v2H3z"/></svg>Tarefas</button>
+    <button data-aba="mais"><svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Mais</button>
   </nav>
 
   <dialog id="janela" class="janela"></dialog>
   <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
 
-  <script src="js/config.js?v=8"></script>
-  <script src="js/calc.js?v=8"></script>
-  <script src="js/store.js?v=8"></script>
-  <script src="js/base.js?v=8"></script>
-  <script src="js/telas/painel.js?v=8"></script>
-  <script src="js/telas/parcerias.js?v=8"></script>
-  <script src="js/telas/relatorios.js?v=8"></script>
-  <script src="js/telas/ajustes.js?v=8"></script>
-  <script src="js/telas/formulario.js?v=8"></script>
-  <script src="js/telas/conta.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/config.js?v=9"></script>
+  <script src="js/calc.js?v=9"></script>
+  <script src="js/store.js?v=9"></script>
+  <script src="js/base.js?v=9"></script>
+  <script src="js/telas/acoes.js?v=9"></script>
+  <script src="js/telas/inicio.js?v=9"></script>
+  <script src="js/telas/agenda.js?v=9"></script>
+  <script src="js/telas/tarefas.js?v=9"></script>
+  <script src="js/telas/painel.js?v=9"></script>
+  <script src="js/telas/parcerias.js?v=9"></script>
+  <script src="js/telas/relatorios.js?v=9"></script>
+  <script src="js/telas/ajustes.js?v=9"></script>
+  <script src="js/telas/formulario.js?v=9"></script>
+  <script src="js/telas/conta.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

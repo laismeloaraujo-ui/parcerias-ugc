@@ -89,8 +89,15 @@
     const produtosPendentes = doPeriodo.filter((p) => temProduto(p) && !produtoChegou(p));
     const permutaPendente = r2(produtosPendentes.reduce((s, p) => s + n0(p.valor_produto), 0));
 
+    const recebimentos = pagamentos
+      .filter((pg) => dentro(dataPagamento(pg, porId.get(pg.parceria_id)), iv))
+      .map((pg) => ({ ...pg, p: porId.get(pg.parceria_id), dataConta: dataPagamento(pg, porId.get(pg.parceria_id)) }));
+    const permutasRecebidas = parcerias.filter((p) => produtoChegou(p) && dentro(dataPermuta(p), iv));
+
     return {
       intervalo: iv,
+      // As listas por trás de cada número (para tocar no número e ver de onde ele vem).
+      listas: { recebimentos, permutasRecebidas, comCache, cachesPendentes: pendentes, produtosPendentes, doPeriodo },
       financeiro: {
         totalMovimentado: r2(recebidoDinheiro + recebidoPermuta),
         aReceber: r2(cachesPendentes + permutaPendente),
@@ -203,7 +210,174 @@
     return out.sort((a, b) => ordem[a.nivel] - ordem[b.nivel] || (a.data || '9').localeCompare(b.data || '9'));
   }
 
-  return { STATUS, STATUS_ENTREGUE, FORMATOS, intervalo, rotuloPeriodo, dentro, ativa, temCache, temProduto,
+  /* ---------- conteúdos (cada vídeo/story/foto de uma parceria) ---------- */
+  const ETAPAS = [['a_fazer', 'A fazer'], ['roteiro', 'Roteiro'], ['gravacao', 'Gravação'], ['edicao', 'Edição'],
+    ['aprovacao', 'Em aprovação'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['postado', 'Postado']];
+  const NOME_ETAPA = Object.fromEntries(ETAPAS);
+  const TIPOS_CONTEUDO = { video: 'Vídeo', story: 'Story', foto: 'Foto', outro: 'Outro' };
+  const ordemEtapa = (e) => ETAPAS.findIndex(([k]) => k === e);
+  // Pronto = postado, ou aprovado quando não tem postagem prevista.
+  const conteudoPronto = (c) => c.etapa === 'postado' || (c.etapa === 'aprovado' && !c.postagem_prevista);
+  function proximaEtapa(c) {
+    if (c.etapa === 'ajustes') return 'aprovacao';
+    if (c.etapa === 'aprovacao') return 'aprovado';
+    const i = ordemEtapa(c.etapa);
+    if (c.etapa === 'edicao') return 'aprovacao';
+    return i >= 0 && i < ETAPAS.length - 1 ? ETAPAS[i + 1][0] : null;
+  }
+  // O próximo marco do conteúdo: gravar, entregar ou postar.
+  function marcoConteudo(c) {
+    if (conteudoPronto(c)) return null;
+    const i = ordemEtapa(c.etapa);
+    if (i <= ordemEtapa('gravacao') && c.gravacao_prevista) return { acao: 'gravar', data: c.gravacao_prevista };
+    if (i < ordemEtapa('aprovado') && c.entrega_prevista) return { acao: 'entregar', data: c.entrega_prevista };
+    if (c.postagem_prevista && c.etapa !== 'postado') return { acao: 'postar', data: c.postagem_prevista };
+    return null;
+  }
+  const rotuloConteudo = (c, todos) => {
+    if (c.titulo) return c.titulo;
+    const mesmos = (todos || []).filter((x) => x.parceria_id === c.parceria_id && x.tipo === c.tipo);
+    const n = mesmos.length > 1 ? ' ' + (mesmos.indexOf(c) + 1) : '';
+    return (TIPOS_CONTEUDO[c.tipo] || 'Conteúdo') + n;
+  };
+
+  /* ---------- "O que preciso resolver" (calculado; nada disso fica gravado) ---------- */
+  // grupo: atrasado | hoje | semana | sem-data | completar
+  function pendencias(d, hoje = hojeISO(), diasAviso = 7) {
+    const parcerias = d.parcerias || [], conteudos = d.conteudos || [], tarefas = d.tarefas || [];
+    const porId = new Map(parcerias.map((p) => [p.id, p]));
+    const limite = addDias(hoje, diasAviso);
+    const grupoDe = (data) => (data < hoje ? 'atrasado' : data === hoje ? 'hoje' : 'semana');
+    const out = [];
+    for (const a of alertas(parcerias, d.pagamentos || [], hoje, diasAviso)) {
+      const grupo = a.nivel === 'sem-data' ? 'sem-data' : grupoDe(a.data);
+      const acao = { pagamento: 'receber', entrega: 'entregar', produto: 'produto' }[a.tipo];
+      out.push({ chave: `${a.tipo}:${a.p.id}`, origem: a.tipo, grupo, data: a.data || null, valor: a.valor || null, p: a.p, acao });
+    }
+    for (const c of conteudos) {
+      const p = porId.get(c.parceria_id); if (!p || !ativa(p)) continue;
+      const m = marcoConteudo(c); if (!m || m.data > limite) continue;
+      out.push({ chave: `conteudo:${c.id}`, origem: 'conteudo', marco: m.acao, grupo: grupoDe(m.data), data: m.data, p, c, acao: 'avancar' });
+    }
+    for (const t of tarefas) {
+      if (t.feita) continue;
+      if (t.data && t.data > limite) continue;
+      out.push({ chave: `tarefa:${t.id}`, origem: 'tarefa', grupo: t.data ? grupoDe(t.data) : 'sem-data', data: t.data || null, p: porId.get(t.parceria_id) || null, t, acao: 'feita' });
+    }
+    // Cadastro incompleto: só parcerias em andamento (não finalizadas nem canceladas).
+    for (const p of parcerias) {
+      if (!ativa(p) || p.status === 'Finalizada') continue;
+      const falta = [];
+      if (!FORMATOS[p.formato]) falta.push('formato');
+      if (temCache(p) && !(n0(p.cache_contratado) > 0)) falta.push('valor do cachê');
+      if (temProduto(p) && p.valor_produto == null) falta.push('valor do produto');
+      if (p.data_aproximada) falta.push('dia certo do fechamento');
+      if (falta.length) out.push({ chave: `completar:${p.id}`, origem: 'completar', grupo: 'completar', falta, p, acao: 'abrir' });
+    }
+    const ordem = { atrasado: 0, hoje: 1, semana: 2, 'sem-data': 3, completar: 4 };
+    return out.sort((a, b) => ordem[a.grupo] - ordem[b.grupo] || (a.data || '9').localeCompare(b.data || '9') || String(a.p ? a.p.marca : '').localeCompare(String(b.p ? b.p.marca : '')));
+  }
+
+  /* ---------- agenda: tudo que tem data, de todas as partes do sistema ---------- */
+  // Cada evento: { data, tipo, feito, p?, c?, t?, g?, valor? }
+  function agenda(d, inicio, fim) {
+    const parcerias = d.parcerias || [], conteudos = d.conteudos || [], tarefas = d.tarefas || [], pagamentos = d.pagamentos || [];
+    const idx = indexarPagamentos(pagamentos);
+    const porId = new Map(parcerias.map((p) => [p.id, p]));
+    const iv = { inicio, fim };
+    const ev = [];
+    const add = (data, o) => { if (dentro(data, iv)) ev.push({ data, ...o }); };
+    for (const p of parcerias) {
+      if (!ativa(p)) continue;
+      add(p.data_fechamento, { tipo: 'contrato', feito: true, p });
+      if (temProduto(p)) {
+        if (produtoChegou(p)) add(p.produto_efetiva, { tipo: 'produto', feito: true, p });
+        else add(p.produto_prevista, { tipo: 'produto', feito: false, p });
+      }
+      if (p.entrega_efetiva) add(p.entrega_efetiva, { tipo: 'entrega', feito: true, p });
+      else if (!entregue(p)) add(p.entrega_prevista, { tipo: 'entrega', feito: false, p });
+      const saldo = saldoDe(p, idx);
+      if (saldo > 0) add(p.pagamento_previsto, { tipo: 'pagamento', feito: false, p, valor: saldo });
+    }
+    for (const g of pagamentos) {
+      const p = porId.get(g.parceria_id); if (!p) continue;
+      add(dataPagamento(g, p), { tipo: 'pagamento', feito: true, p, g, valor: n0(g.valor) });
+    }
+    for (const c of conteudos) {
+      const p = porId.get(c.parceria_id); if (!p || !ativa(p)) continue;
+      const i = ordemEtapa(c.etapa);
+      add(c.gravacao_prevista, { tipo: 'gravacao', feito: i > ordemEtapa('gravacao'), p, c });
+      add(c.entrega_prevista, { tipo: 'entrega-conteudo', feito: i >= ordemEtapa('aprovado'), p, c });
+      if (c.postado_em) add(c.postado_em, { tipo: 'postagem', feito: true, p, c });
+      else add(c.postagem_prevista, { tipo: 'postagem', feito: false, p, c });
+    }
+    for (const t of tarefas) add(t.data, { tipo: 'tarefa', feito: !!t.feita, t, p: porId.get(t.parceria_id) || null });
+    const ordemTipo = ['tarefa', 'gravacao', 'entrega-conteudo', 'entrega', 'postagem', 'produto', 'pagamento', 'contrato'];
+    return ev.sort((a, b) => a.data.localeCompare(b.data) || ordemTipo.indexOf(a.tipo) - ordemTipo.indexOf(b.tipo)
+      || String((a.t && a.t.hora) || '').localeCompare(String((b.t && b.t.hora) || '')));
+  }
+
+  /* ---------- produção: conteúdos por etapa ---------- */
+  function producaoPorEtapa(d) {
+    const parcerias = d.parcerias || [], conteudos = d.conteudos || [];
+    const porId = new Map(parcerias.map((p) => [p.id, p]));
+    const ativos = conteudos.filter((c) => { const p = porId.get(c.parceria_id); return p && ativa(p); });
+    const etapas = ETAPAS.map(([k, nome]) => ({ etapa: k, nome, itens: ativos.filter((c) => c.etapa === k) }));
+    const comConteudo = new Set(conteudos.map((c) => c.parceria_id));
+    // Parcerias em andamento que têm entregas combinadas mas ainda não foram detalhadas em conteúdos.
+    const semDetalhar = parcerias.filter((p) => ativa(p) && !entregue(p) && !comConteudo.has(p.id)
+      && n0(p.qtd_videos) + n0(p.qtd_stories) + n0(p.qtd_fotos) > 0);
+    return { etapas, semDetalhar };
+  }
+
+  /* ---------- ações de um toque: devolvem a parceria (e listas) já atualizadas ---------- */
+  // O status só anda para a frente e nunca mexe em parceria cancelada ou finalizada.
+  const posStatus = (st) => STATUS.indexOf(st);
+  const avancarStatus = (atual, novo) => (atual === 'Cancelada' || atual === 'Finalizada' || posStatus(novo) <= posStatus(atual) ? atual : novo);
+  function acaoProdutoChegou(p, hoje = hojeISO()) {
+    return { ...p, produto_recebido: true, produto_efetiva: p.produto_efetiva || hoje,
+      status: ['Fechada', 'Aguardando produto'].includes(p.status) ? 'Produto recebido' : p.status };
+  }
+  function acaoEntregue(p, pags, hoje = hojeISO()) {
+    const falta = ativa(p) && temCache(p) ? Math.max(0, n0(p.cache_contratado) - pags.reduce((s, g) => s + n0(g.valor), 0)) : 0;
+    const novo = falta > 0.004 ? 'Aguardando pagamento' : temProduto(p) && !produtoChegou(p) ? 'Entregue' : 'Finalizada';
+    return { ...p, entrega_efetiva: p.entrega_efetiva || hoje, status: avancarStatus(p.status, novo) };
+  }
+  function acaoRecebi(p, pags, valor, hoje = hojeISO()) {
+    const novos = [...pags, { parceria_id: p.id, valor: r2(valor), data: hoje, observacao: null }];
+    const falta = Math.max(0, n0(p.cache_contratado) - novos.reduce((s, g) => s + n0(g.valor), 0));
+    const status = falta < 0.005 && p.status === 'Aguardando pagamento' ? 'Finalizada' : p.status;
+    return { p: { ...p, status }, pags: novos };
+  }
+  // Status da parceria acompanhando os conteúdos (só para a frente, só nas etapas de produção).
+  function statusPelosConteudos(p, conts) {
+    if (!conts.length || !['Fechada', 'Aguardando produto', 'Produto recebido', 'Em produção'].includes(p.status)) return p.status;
+    const pos = conts.map((c) => ordemEtapa(c.etapa));
+    if (pos.every((i) => i >= ordemEtapa('aprovacao')) && pos.some((i) => i < ordemEtapa('aprovado') || conts.some((c) => c.etapa === 'ajustes')))
+      return avancarStatus(p.status, 'Aguardando aprovação');
+    if (pos.some((i) => i >= ordemEtapa('gravacao'))) return avancarStatus(p.status, 'Em produção');
+    return p.status;
+  }
+  function acaoAvancarConteudo(p, conts, idConteudo, hoje = hojeISO()) {
+    const novos = conts.map((c) => {
+      if (c.id !== idConteudo) return c;
+      const etapa = proximaEtapa(c); if (!etapa) return c;
+      return { ...c, etapa, postado_em: etapa === 'postado' ? (c.postado_em || hoje) : c.postado_em };
+    });
+    return { p: { ...p, status: statusPelosConteudos(p, novos) }, conts: novos };
+  }
+  // "Detalhar entregas": cria um item para cada vídeo/story/foto combinado (sem inventar datas).
+  function conteudosDaQuantidade(p) {
+    const out = []; let ordem = 1;
+    for (const [tipo, campo] of [['video', 'qtd_videos'], ['story', 'qtd_stories'], ['foto', 'qtd_fotos']])
+      for (let i = 0; i < Math.min(50, n0(p[campo])); i++) out.push({ tipo, etapa: 'a_fazer', ordem: ordem++, entrega_prevista: p.entrega_prevista || null });
+    return out;
+  }
+
+  return { acaoProdutoChegou, acaoEntregue, acaoRecebi, acaoAvancarConteudo, statusPelosConteudos, conteudosDaQuantidade,
+    ETAPAS, NOME_ETAPA, TIPOS_CONTEUDO, ordemEtapa, conteudoPronto, proximaEtapa, marcoConteudo, rotuloConteudo,
+    pendencias, agenda, producaoPorEtapa, addDias, dataPagamento, dataPermuta,
+    STATUS, STATUS_ENTREGUE, FORMATOS, intervalo, rotuloPeriodo, dentro, ativa, temCache, temProduto,
     entregue, produtoChegou, contratado, indexarPagamentos, recebidoDe, saldoDe, resumo, relatorios, alertas,
     hojeISO, chaveMarca, rotuloMes, r2 };
 });

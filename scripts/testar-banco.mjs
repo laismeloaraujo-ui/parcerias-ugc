@@ -21,6 +21,8 @@ await db.exec(`
   grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
 `);
+// Como o Supabase: toda tabela nova nasce com TODAS as permissões para anon e authenticated.
+await db.exec('alter default privileges in schema public grant all on tables to anon, authenticated');
 const sql = (f) => readFileSync(join(raiz, 'supabase', f), 'utf8');
 await db.exec(sql('schema.sql'));
 // Como o Supabase de verdade: usuárias logadas recebem TODAS as permissões por padrão (o diagnóstico mostrou).
@@ -45,6 +47,8 @@ async function como(uid, fn) {
   });
 }
 const salvar = (uid, p, pags = []) => como(uid, (q) => q('select * from salvar_parceria($1, $2)', [JSON.stringify(p), JSON.stringify(pags)]));
+const salvar3 = (uid, p, pags, conts) => como(uid, (q) => q('select * from salvar_parceria($1, $2, $3)', [JSON.stringify(p), JSON.stringify(pags), conts == null ? null : JSON.stringify(conts)]));
+const conteudosDe = (uid, id) => como(uid, (q) => q('select id, tipo, etapa, titulo from conteudos where parceria_id = $1 order by ordem', [id]));
 const PARC = { marca: 'Marca Teste', formato: 'hibrida', data_fechamento: '2026-12-01', cache_contratado: 800, valor_produto: 120, status: 'Fechada', origem: 'campo que não existe no banco' };
 
 console.log('Migrações aplicadas:', migracoes.join(', '));
@@ -115,11 +119,86 @@ await t('restaurar backup é tudo ou nada (recebimento de parceria inexistente d
   igual((await como(ANA, (q) => q('select count(*)::int n from parcerias')))[0].n, 1, 'parceria da Ana continua lá');
 });
 
+/* ---------- Fase 1: conteúdos e tarefas (migração 002) ---------- */
+await t('salvar com conteúdos: cria os vídeos da parceria junto', async () => {
+  const pags = await como(ANA, (q) => q('select id, valor::float, data from pagamentos where parceria_id = $1', [PARC.id]));
+  await salvar3(ANA, PARC, pags, [{ tipo: 'video', titulo: 'Vídeo 1', etapa: 'roteiro', ordem: 1 }, { tipo: 'story', ordem: 2 }]);
+  const c = await conteudosDe(ANA, PARC.id);
+  igual(c.map((x) => [x.tipo, x.etapa]), [['video', 'roteiro'], ['story', 'a_fazer']], 'conteúdos');
+  igual((await como(ANA, (q) => q('select count(*)::int n from pagamentos where parceria_id = $1', [PARC.id])))[0].n, 2, 'recebimentos intactos');
+});
+await t('salvar SEM a lista de conteúdos (app antigo) não apaga os conteúdos', async () => {
+  const pags = await como(ANA, (q) => q('select id, valor::float, data from pagamentos where parceria_id = $1', [PARC.id]));
+  await salvar(ANA, PARC, pags);
+  igual((await conteudosDe(ANA, PARC.id)).length, 2, 'conteúdos continuam');
+});
+await t('editar conteúdos: muda a etapa de um, tira o outro, mantém o id', async () => {
+  const [v, st] = await conteudosDe(ANA, PARC.id);
+  const pags = await como(ANA, (q) => q('select id, valor::float, data from pagamentos where parceria_id = $1', [PARC.id]));
+  await salvar3(ANA, PARC, pags, [{ id: v.id, tipo: 'video', titulo: 'Vídeo 1', etapa: 'postado', postado_em: '2026-12-14', ordem: 1 }]);
+  const c = await conteudosDe(ANA, PARC.id);
+  igual(c.map((x) => [x.id, x.etapa]), [[v.id, 'postado']], 'conteúdo atualizado');
+  igual(st && true, true, 'tinha story');
+});
+await t('etapa inválida é recusada e nada muda', async () => {
+  const antes = (await como(ANA, (q) => q('select status from parcerias where id = $1', [PARC.id])))[0].status;
+  await erroEsperado(() => salvar3(ANA, { ...PARC, status: 'Finalizada' }, [], [{ tipo: 'video', etapa: 'inventada' }]));
+  igual((await como(ANA, (q) => q('select status from parcerias where id = $1', [PARC.id])))[0].status, antes, 'parceria intacta');
+  igual((await conteudosDe(ANA, PARC.id)).length, 1, 'conteúdos intactos');
+  igual((await como(ANA, (q) => q('select count(*)::int n from pagamentos where parceria_id = $1', [PARC.id])))[0].n, 2, 'recebimentos intactos');
+});
+await t('tarefas: criar, ligar a uma parceria e marcar como feita', async () => {
+  const [tf] = await como(ANA, (q) => q(`insert into tarefas (titulo, data, parceria_id) values ('Mandar roteiro', '2026-12-15', $1) returning *`, [PARC.id]));
+  igual(tf.user_id, ANA, 'dona');
+  await como(ANA, (q) => q('update tarefas set feita = true, feita_em = now() where id = $1', [tf.id]));
+  igual((await como(ANA, (q) => q('select feita from tarefas where id = $1', [tf.id])))[0].feita, true, 'feita');
+});
+await t('tarefa sem título é recusada', async () => {
+  await erroEsperado(() => como(ANA, (q) => q(`insert into tarefas (titulo) values ('   ')`)));
+});
+await t('Bia não vê nem cria conteúdos/tarefas nas parcerias da Ana', async () => {
+  igual((await como(BIA, (q) => q('select count(*)::int n from conteudos')))[0].n, 0, 'conteúdos visíveis');
+  igual((await como(BIA, (q) => q('select count(*)::int n from tarefas')))[0].n, 0, 'tarefas visíveis');
+  await erroEsperado(() => como(BIA, (q) => q(`insert into conteudos (user_id, parceria_id) values ($1, $2)`, [BIA, PARC.id])));
+  await erroEsperado(() => como(BIA, (q) => q(`insert into tarefas (titulo, parceria_id) values ('x', $1)`, [PARC.id])));
+  const n = await como(BIA, (q) => q(`update tarefas set titulo = 'invadido' returning id`));
+  igual(n.length, 0, 'nada alterado');
+});
+await t('anônimo não lê conteúdos nem tarefas; ninguém usa TRUNCATE neles', async () => {
+  await erroEsperado(() => como(null, (q) => q('select * from conteudos')), 'permission denied');
+  await erroEsperado(() => como(null, (q) => q('select * from tarefas')), 'permission denied');
+  await erroEsperado(() => como(ANA, (q) => q('truncate public.tarefas')), 'permission denied');
+});
+await t('excluir a parceria apaga os conteúdos dela e solta a tarefa (não apaga)', async () => {
+  const [x] = await salvar3(ANA, { marca: 'Temporária', formato: 'paga', data_fechamento: '2026-12-01' }, [], [{ tipo: 'foto' }]);
+  await como(ANA, (q) => q(`insert into tarefas (titulo, parceria_id) values ('ligada à temporária', $1)`, [x.id]));
+  await como(ANA, (q) => q('delete from parcerias where id = $1', [x.id]));
+  igual((await conteudosDe(ANA, x.id)).length, 0, 'conteúdos apagados');
+  const tf = await como(ANA, (q) => q(`select parceria_id from tarefas where titulo = 'ligada à temporária'`));
+  igual(tf.map((r) => r.parceria_id), [null], 'tarefa ficou, sem parceria');
+});
+await t('backup ANTIGO (sem conteúdos/tarefas) não apaga conteúdos nem tarefas', async () => {
+  const [p] = await como(ANA, (q) => q('select * from parcerias where id = $1', [PARC.id]));
+  const g = await como(ANA, (q) => q('select * from pagamentos'));
+  const r = await como(ANA, (q) => q('select substituir_tudo($1) as r', [JSON.stringify({ parcerias: [p], pagamentos: g })]));
+  igual([r[0].r.conteudos, r[0].r.tarefas], [1, 2], 'mantidos');
+});
+await t('backup NOVO restaura conteúdos e tarefas; "apagar tudo" limpa tudo', async () => {
+  const pega = (tb) => como(ANA, (q) => q(`select * from ${tb}`));
+  const backup = { parcerias: await pega('parcerias'), pagamentos: await pega('pagamentos'), conteudos: await pega('conteudos'), tarefas: await pega('tarefas') };
+  await como(ANA, (q) => q('select substituir_tudo($1)', [JSON.stringify({ parcerias: [], pagamentos: [], conteudos: [], tarefas: [] })]));
+  for (const tb of ['parcerias', 'pagamentos', 'conteudos', 'tarefas']) igual((await pega(tb)).length, 0, 'apagado: ' + tb);
+  const r = await como(ANA, (q) => q('select substituir_tudo($1) as r', [JSON.stringify(backup)]));
+  const rr = r[0].r; igual([rr.parcerias, rr.pagamentos, rr.conteudos, rr.tarefas], [1, 2, 1, 2], 'restaurado');
+  const tf = await como(ANA, (q) => q(`select parceria_id from tarefas where titulo = 'Mandar roteiro'`));
+  igual(tf[0].parceria_id, PARC.id, 'tarefa continua ligada à parceria');
+});
+
 await t('restaurar o backup real da planilha (contagens batem)', async () => {
   let dados;
   try { dados = JSON.parse(readFileSync(process.env.BACKUP_JSON, 'utf8')); } catch { console.log('        (pulado: defina BACKUP_JSON)'); return; }
   const r = await como(ANA, (q) => q('select substituir_tudo($1) as r', [JSON.stringify(dados)]));
-  igual(r[0].r, { parcerias: dados.parcerias.length, pagamentos: dados.pagamentos.length }, 'inseridos');
+  igual([r[0].r.parcerias, r[0].r.pagamentos], [dados.parcerias.length, dados.pagamentos.length], 'inseridos');
   const [s] = await como(ANA, (q) => q('select coalesce(sum(valor),0)::float s from pagamentos'));
   const esperado = Math.round(dados.pagamentos.reduce((a, g) => a + g.valor, 0) * 100) / 100;
   igual(Math.round(s.s * 100) / 100, esperado, 'soma dos recebimentos');

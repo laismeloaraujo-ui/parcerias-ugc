@@ -16,11 +16,16 @@ window.UI = window.UI || {};
   const PLATAFORMAS_PADRAO = ['Instagram', 'TikTok', 'Noovid', 'MIS', 'Conty', 'Yougroup', 'Insight'];
 
   /* ---------- estado ---------- */
-  UI.dados = { parcerias: [], pagamentos: [] };
+  UI.dados = { parcerias: [], pagamentos: [], conteudos: [], tarefas: [] };
   UI.prefs = lerPrefs();
   function lerPrefs() {
-    const base = { aba: 'painel', periodo: { tipo: 'ano', ano: new Date().getFullYear(), n: 1 }, vista: 'cards', status: 'todos', formato: 'todos', busca: '', relModo: 'contratado' };
-    try { return { ...base, ...JSON.parse(localStorage.getItem('gestao-ugc:prefs') || '{}'), busca: '' }; } catch { return base; }
+    const base = { aba: 'inicio', periodo: { tipo: 'ano', ano: new Date().getFullYear(), n: 1 }, vista: 'cards', status: 'todos', formato: 'todos', busca: '', relModo: 'contratado' };
+    try {
+      const p = { ...base, ...JSON.parse(localStorage.getItem('gestao-ugc:prefs') || '{}'), busca: '' };
+      // Fase 1: na primeira vez, o app abre na nova tela Início.
+      if (!p.v2) { p.v2 = true; p.aba = 'inicio'; }
+      return p;
+    } catch { return base; }
   }
   function salvarPrefs() { try { const { busca, ...p } = UI.prefs; localStorage.setItem('gestao-ugc:prefs', JSON.stringify(p)); } catch { /* sem armazenamento */ } }
 

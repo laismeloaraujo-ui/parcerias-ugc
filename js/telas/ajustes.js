@@ -12,7 +12,7 @@
       <div class="caixa-info">
         <h3>Onde estão seus dados</h3>
         <p>${nuvem ? 'Na nuvem (Supabase), ligados à sua conta. Só você vê.' : 'Neste aparelho, dentro do navegador. Ninguém mais vê. Se limpar os dados do navegador ou trocar de aparelho, eles somem: faça backups.'}</p>
-        <p>${UI.dados.parcerias.length} parcerias e ${UI.dados.pagamentos.length} recebimentos cadastrados.</p>
+        <p>${UI.dados.parcerias.length} parcerias, ${UI.dados.pagamentos.length} recebimentos, ${(UI.dados.conteudos || []).length} conteúdos e ${(UI.dados.tarefas || []).length} tarefas cadastrados.</p>
       </div>
       <div class="caixa-info">
         <h3>Backup</h3>
@@ -26,7 +26,7 @@
       </div>
       ${nuvem ? '<div class="caixa-info"><h3>Conta</h3><p id="conta-email"></p><div class="controles"><button class="btn" id="trocar-senha">Trocar senha</button><button class="btn" id="sair">Sair</button></div></div>' : ''}
       <div class="caixa-info">
-        <h3>Apagar tudo</h3><p>Remove todas as parcerias e recebimentos deste app. Faça um backup antes.</p>
+        <h3>Apagar tudo</h3><p>Remove todas as parcerias, recebimentos, conteúdos e tarefas deste app. Faça um backup antes.</p>
         <button class="btn btn-perigo" id="apagar">Apagar todos os dados</button>
       </div>`;
   }
@@ -37,7 +37,7 @@
   }
   function ligarAjustes() {
     const hoje = C.hojeISO();
-    $('#exportar').addEventListener('click', () => baixar(`parcerias-backup-${hoje}.json`, JSON.stringify({ app: 'gestao-ugc', versao: 1, exportado_em: new Date().toISOString(), ...UI.dados }, null, 1), 'application/json'));
+    $('#exportar').addEventListener('click', () => baixar(`parcerias-backup-${hoje}.json`, JSON.stringify({ app: 'gestao-ugc', versao: 2, exportado_em: new Date().toISOString(), ...UI.dados }, null, 1), 'application/json'));
     $('#exportar-csv').addEventListener('click', () => {
       const idx = C.indexarPagamentos(UI.dados.pagamentos);
       const cols = ['marca', 'formato', 'data_fechamento', 'plataforma', 'qtd_videos', 'qtd_stories', 'qtd_fotos', 'produto_prevista', 'produto_efetiva', 'entrega_prevista', 'entrega_efetiva', 'pagamento_previsto', 'valor_produto', 'cache_contratado', 'recorrencia', 'status', 'cupom', 'link', 'observacoes'];
@@ -51,15 +51,17 @@
         const d = JSON.parse(await arq.text());
         if (!Array.isArray(d.parcerias) || !Array.isArray(d.pagamentos)) throw new Error('Arquivo não é um backup deste app.');
         if (UI.somenteLeitura) { alert('Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.'); return; }
-        if (!confirm(`Restaurar ${d.parcerias.length} parcerias e ${d.pagamentos.length} recebimentos?\n\nIsso substitui os ${UI.dados.parcerias.length} registros atuais.`)) return;
+        const extra = Array.isArray(d.conteudos) ? `, ${d.conteudos.length} conteúdos e ${(d.tarefas || []).length} tarefas` : '';
+        const antigo = Array.isArray(d.conteudos) ? '' : '\n\nEste backup é de antes dos conteúdos e tarefas: os que você já tem continuam aqui.';
+        if (!confirm(`Restaurar ${d.parcerias.length} parcerias e ${d.pagamentos.length} recebimentos${extra}?\n\nIsso substitui os ${UI.dados.parcerias.length} registros atuais.${antigo}`)) return;
         await S.substituirTudo(d); await UI.recarregar(); aviso('Backup restaurado.'); UI.render();
       } catch (err) { alert('Não foi possível restaurar: ' + err.message); }
       e.target.value = '';
     });
     $('#apagar').addEventListener('click', async () => {
       if (UI.somenteLeitura) { alert('Sem internet: você está vendo uma cópia guardada. Para salvar, conecte-se.'); return; }
-      if (!confirm('Apagar TODAS as parcerias e recebimentos? Não dá para desfazer (a não ser com um backup).')) return;
-      try { await S.substituirTudo({ parcerias: [], pagamentos: [] }); await UI.recarregar(); aviso('Dados apagados.'); UI.render(); }
+      if (!confirm('Apagar TODAS as parcerias, recebimentos, conteúdos e tarefas? Não dá para desfazer (a não ser com um backup).')) return;
+      try { await S.substituirTudo({ parcerias: [], pagamentos: [], conteudos: [], tarefas: [] }); await UI.recarregar(); aviso('Dados apagados.'); UI.render(); }
       catch (err) { alert('Não foi possível apagar. Nada foi alterado.\n\n' + err.message); }
     });
     if ($('#sair')) { S.usuaria().then((u) => { $('#conta-email').textContent = u ? `Conectada como ${u.email}` : ''; }); $('#sair').addEventListener('click', async () => { await S.sair(); location.reload(); }); $('#trocar-senha').addEventListener('click', () => UI.telaNovaSenha()); }

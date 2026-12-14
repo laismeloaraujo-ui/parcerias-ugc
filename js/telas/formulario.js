@@ -15,6 +15,9 @@
     const base = p ? { ...p } : { status: 'Fechada', recorrencia: 'novo', data_fechamento: C.hojeISO() };
     if (copia) Object.assign(base, { id: null, created_at: null, recorrencia: 'recorrente', status: 'Fechada', data_fechamento: C.hojeISO(), data_aproximada: null, produto_prevista: null, produto_efetiva: null, produto_recebido: false, entrega_prevista: null, entrega_efetiva: null, pagamento_previsto: null, origem: null, observacoes: null });
     const pags = novo ? [] : UI.dados.pagamentos.filter((g) => g.parceria_id === p.id).map((g) => ({ ...g }));
+    // Conteúdos (vídeos, stories, fotos). Na cópia, repete só a estrutura (tipo e título), sem datas nem etapa.
+    const fase1 = UI.temFase1();
+    const conts = !p ? [] : copia ? UI.contsDe(p.id).map((c) => ({ tipo: c.tipo, titulo: c.titulo, etapa: 'a_fazer' })) : UI.contsDe(p.id);
     const plats = plataformasConhecidas();
     const platOutra = base.plataforma && !plats.includes(base.plataforma);
     const v = (k) => esc(base[k] ?? '');
@@ -53,6 +56,14 @@
               <label>Entrega feita em<input type="date" name="entrega_efetiva" value="${v('entrega_efetiva')}"></label>
             </div>
           </fieldset>
+          ${fase1 ? `<fieldset><legend>Conteúdos</legend>
+            <p class="nota" style="margin:0 0 10px">Cada vídeo, story ou foto com a etapa e as datas. Aparecem na Agenda, no Início e na produção por etapa.</p>
+            <div id="conts" class="conts"></div>
+            <div class="controles" style="margin-bottom:10px">
+              <button type="button" class="btn" data-add-cont="video">+ Vídeo</button><button type="button" class="btn" data-add-cont="story">+ Story</button><button type="button" class="btn" data-add-cont="foto">+ Foto</button>
+              <button type="button" class="btn-texto" id="conts-da-qtd">Criar a partir das quantidades</button>
+            </div>
+          </fieldset>` : ''}
           <fieldset data-bloco="produto"><legend>Produto (permuta)</legend>
             <div class="linha-campos">
               <label>Valor estimado do produto (R$)<input type="number" step="0.01" min="0" inputmode="decimal" name="valor_produto" value="${v('valor_produto')}"></label>
@@ -99,6 +110,46 @@
           <button type="button" class="rm" data-rm="${i}" aria-label="Remover recebimento">×</button>
         </div>`).join('') || '<div class="nota" style="margin:0">Nenhum recebimento registrado.</div>';
       atualizarSaldo();
+    }
+    const contsEl = $('#conts', j);
+    function desenharConts() {
+      if (!contsEl) return;
+      const prontos = conts.filter(C.conteudoPronto).length;
+      contsEl.innerHTML = (conts.length ? `<p class="resumo-lista" style="margin:0 0 8px">${conts.length} conteúdo${conts.length === 1 ? '' : 's'} · ${prontos} pronto${prontos === 1 ? '' : 's'}</p>` : '<div class="nota" style="margin:0 0 8px">Nenhum conteúdo detalhado ainda.</div>')
+        + conts.map((c, i) => `
+        <div class="cont-linha">
+          <div class="cont-l1">
+            <select data-c="${i}" data-k="tipo" aria-label="Tipo">${Object.entries(C.TIPOS_CONTEUDO).map(([k, t]) => `<option value="${k}" ${c.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            <input data-c="${i}" data-k="titulo" value="${esc(c.titulo ?? '')}" placeholder="${esc(C.rotuloConteudo(c, conts))}" aria-label="Título">
+            <select data-c="${i}" data-k="etapa" aria-label="Etapa">${C.ETAPAS.map(([k, t]) => `<option value="${k}" ${c.etapa === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            <button type="button" class="rm" data-rm-cont="${i}" aria-label="Remover conteúdo">×</button>
+          </div>
+          <div class="cont-l2">
+            <label>Gravar<input type="date" data-c="${i}" data-k="gravacao_prevista" value="${c.gravacao_prevista ?? ''}"></label>
+            <label>Entregar<input type="date" data-c="${i}" data-k="entrega_prevista" value="${c.entrega_prevista ?? ''}"></label>
+            <label>Postar<input type="date" data-c="${i}" data-k="postagem_prevista" value="${c.postagem_prevista ?? ''}"></label>
+            <label>Postado em<input type="date" data-c="${i}" data-k="postado_em" value="${c.postado_em ?? ''}"></label>
+          </div>
+        </div>`).join('');
+      const qtd = (numCampo(f.qtd_videos.value) || 0) + (numCampo(f.qtd_stories.value) || 0) + (numCampo(f.qtd_fotos.value) || 0);
+      $('#conts-da-qtd', j).hidden = conts.length > 0 || qtd === 0;
+    }
+    if (contsEl) {
+      contsEl.addEventListener('change', (e) => {
+        const i = e.target.dataset.c; if (i == null) return;
+        const c = conts[i]; c[e.target.dataset.k] = e.target.value || null;
+        if (e.target.dataset.k === 'etapa' && c.etapa === 'postado' && !c.postado_em) c.postado_em = C.hojeISO();
+        if (e.target.dataset.k === 'postado_em' && c.postado_em) c.etapa = 'postado';
+        if (['etapa', 'postado_em', 'tipo'].includes(e.target.dataset.k)) desenharConts();
+      });
+      contsEl.addEventListener('input', (e) => { const i = e.target.dataset.c; if (i != null && e.target.dataset.k === 'titulo') conts[i].titulo = e.target.value; });
+      contsEl.addEventListener('click', (e) => { const i = e.target.dataset.rmCont; if (i != null) { conts.splice(Number(i), 1); desenharConts(); } });
+      $$('[data-add-cont]', j).forEach((b) => b.addEventListener('click', () => { conts.push({ tipo: b.dataset.addCont, etapa: 'a_fazer', entrega_prevista: f.entrega_prevista.value || null }); desenharConts(); }));
+      $('#conts-da-qtd', j).addEventListener('click', () => {
+        conts.push(...C.conteudosDaQuantidade({ qtd_videos: numCampo(f.qtd_videos.value), qtd_stories: numCampo(f.qtd_stories.value), qtd_fotos: numCampo(f.qtd_fotos.value), entrega_prevista: f.entrega_prevista.value || null }));
+        desenharConts();
+      });
+      ['qtd_videos', 'qtd_stories', 'qtd_fotos'].forEach((n) => f[n].addEventListener('input', desenharConts));
     }
     function atualizarSaldo() {
       const cache = numCampo(f.cache_contratado.value) || 0;
@@ -153,12 +204,15 @@
         recorrencia: f.recorrencia.value, status: f.status.value,
         cupom: f.cupom.value.trim() || null, link: f.link.value.trim() || null, observacoes: f.observacoes.value.trim() || null,
       };
+      const contsValidos = conts.map((c, i) => ({ ...c, titulo: (c.titulo || '').trim() || null, ordem: i + 1 }));
+      // Se você não mexeu no status, ele acompanha os conteúdos (ex.: começou a gravar → "Em produção").
+      if (fase1 && reg.status === (base.status || 'Fechada')) reg.status = C.statusPelosConteudos(reg, contsValidos);
       try {
-        await S.salvarParceria(reg, formato === 'permuta' ? [] : pagsValidos);
+        await S.salvarParceria(reg, formato === 'permuta' ? [] : pagsValidos, fase1 ? contsValidos : undefined);
         await UI.recarregar(); j.close(); aviso(novo ? 'Parceria adicionada.' : 'Alterações salvas.'); UI.render();
       } catch (err) { alert('Não foi possível salvar: ' + err.message); }
     });
-    desenharPags(); ajustarBlocos();
+    desenharPags(); ajustarBlocos(); desenharConts();
     if (!j.open) j.showModal();
     $('.form-corpo', j).scrollTop = 0;
   }

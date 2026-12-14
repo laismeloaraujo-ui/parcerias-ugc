@@ -1,11 +1,23 @@
 # Como usar o app Meu Universo UGC
 
-## As 4 abas
+## As abas
 
+- **Início:** o que importa agora. O dinheiro do mês (recebido, a receber, previsto, permutas e contratos), **O que preciso resolver** (atrasado, hoje, próximos dias, sem data e cadastros para completar), a produção por etapa, as próximas postagens e o resumo do mês. **Toque em qualquer número** para ver de onde ele vem.
+- **Agenda:** tudo que tem data, sozinho: gravações, entregas, postagens, chegada de produtos, pagamentos previstos e recebidos, contratos e as suas tarefas. Veja por **mês, semana ou dia** e filtre por produção, dinheiro ou tarefas.
+- **Tarefas:** as suas tarefas mais as pendências que o sistema encontra sozinho (pagamento atrasado, produto que não chegou, entrega vencida, conteúdo parado). Elas somem quando você resolve.
+- **Botões de um toque:** em qualquer lista aparecem botões como **Recebi**, **Chegou**, **Entreguei**, **→ próxima etapa** e **Feita**. Depois de cada um, aparece **Desfazer** por alguns segundos.
+- No celular, **Painel, Relatórios e Ajustes** ficam em **Mais**.
 - **Painel:** resumo do período escolhido (mês, trimestre, semestre, ano ou tudo). Embaixo, em **Atenção**, aparecem as entregas e os pagamentos atrasados ou que vencem nos próximos 7 dias.
 - **Parcerias:** todas as parcerias (o histórico). Busque pelo nome da marca e filtre por período, status ou formato. Escolha entre **Cards** e **Tabela**. Toque em uma parceria para ver ou editar.
 - **Relatórios:** gráficos e rankings do período. No gráfico mensal, "Fechados" mostra o que foi combinado e "Recebidos" mostra o que de fato entrou.
 - **Ajustes:** backup, restauração e exportação para planilha.
+
+## Conteúdos (cada vídeo, story e foto)
+
+Dentro da parceria, em **Conteúdos**, cada entrega vira um item com etapa (A fazer → Roteiro → Gravação → Edição → Em aprovação → Ajustes → Aprovado → Postado) e datas para gravar, entregar e postar.
+- **Criar a partir das quantidades** cria um item para cada vídeo, story e foto combinado, sem inventar datas.
+- As datas aparecem sozinhas na Agenda e no Início.
+- Se você não mudar o status da parceria à mão, ele acompanha os conteúdos (ex.: começou a gravar → "Em produção").
 
 ## Adicionar uma parceria
 

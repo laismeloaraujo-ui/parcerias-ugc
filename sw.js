@@ -2,11 +2,11 @@
    - Com internet: sempre busca a versão mais nova dos arquivos do app (e guarda uma cópia).
    - Sem internet: abre o app com a última cópia guardada.
    - Nunca guarda as respostas do banco (Supabase): os dados ficam por conta do app. */
-const VERSAO = 'universo-ugc-v8';
+const VERSAO = 'universo-ugc-v9';
 const APP = [
   './', 'index.html', 'manifest.json', 'icone.svg', 'icone-180.png', 'icone-192.png',
   'css/estilo.css', 'js/config.js', 'js/calc.js', 'js/store.js', 'js/base.js',
-  'js/telas/painel.js', 'js/telas/parcerias.js', 'js/telas/relatorios.js', 'js/telas/ajustes.js',
+  'js/telas/acoes.js', 'js/telas/inicio.js', 'js/telas/agenda.js', 'js/telas/tarefas.js', 'js/telas/painel.js', 'js/telas/parcerias.js', 'js/telas/relatorios.js', 'js/telas/ajustes.js',
   'js/telas/formulario.js', 'js/telas/conta.js', 'js/app.js',
 ];
 const EXTERNOS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];

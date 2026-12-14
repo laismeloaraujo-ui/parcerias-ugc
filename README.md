@@ -5,6 +5,8 @@ App web (abre no celular e no computador) para controlar parcerias, cachês, per
 - `index.html`: o app (abra pelo navegador)
 - `js/base.js` + `js/telas/*.js` + `js/app.js`: telas (uma por arquivo) e navegação · `js/calc.js`: cálculos · `js/store.js`: dados
 - `sw.js`: guarda o app no aparelho (abre sem internet)
+- `js/telas/inicio.js`, `agenda.js`, `tarefas.js`, `acoes.js`: Início, Agenda, Tarefas e as ações de um toque (Fase 1)
+- `scripts/testar-calculos.mjs`: testes das regras de cálculo
 - `docs/4-AUDITORIA-E-PLANO.md`: auditoria e plano de evolução por fases
 - `supabase/migracoes/`: mudanças no banco, na ordem (rodar no SQL Editor)
 - `scripts/testar-banco.mjs`: testes do banco num Postgres local · `scripts/foto-telas.js` + `scripts/dados-exemplo.mjs`: teste das telas com dados fictícios em `localhost/?modo=local`
