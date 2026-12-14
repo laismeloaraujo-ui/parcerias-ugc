@@ -114,6 +114,8 @@
   }
 
   const cfg = window.APP_CONFIG || {};
-  window.Store = cfg.supabaseUrl && cfg.supabaseAnonKey ? new SupabaseStore(cfg.supabaseUrl, cfg.supabaseAnonKey) : new LocalStore();
+  // Modo de teste: em localhost, ?modo=local usa só o navegador (nunca a nuvem). No site não tem efeito.
+  const testeLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('modo') === 'local';
+  window.Store = cfg.supabaseUrl && cfg.supabaseAnonKey && !testeLocal ? new SupabaseStore(cfg.supabaseUrl, cfg.supabaseAnonKey) : new LocalStore();
   window.novoId = uid;
 })();

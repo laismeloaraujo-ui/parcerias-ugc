@@ -1,0 +1,68 @@
+/* Tela Ajustes (backup, CSV, conta, apagar tudo). */
+(function (UI) {
+  const C = window.Calc;
+  const S = window.Store;
+  const { $, aviso } = UI;
+
+  /* ---------- AJUSTES ---------- */
+  function telaAjustes() {
+    const nuvem = S.modo === 'nuvem';
+    return `
+      <div class="cabecalho-secao"><div><h2>Ajustes</h2><p class="dica">Backup, importação e conta</p></div></div>
+      <div class="caixa-info">
+        <h3>Onde estão seus dados</h3>
+        <p>${nuvem ? 'Na nuvem (Supabase), ligados à sua conta. Só você vê.' : 'Neste aparelho, dentro do navegador. Ninguém mais vê. Se limpar os dados do navegador ou trocar de aparelho, eles somem: faça backups.'}</p>
+        <p>${UI.dados.parcerias.length} parcerias e ${UI.dados.pagamentos.length} recebimentos cadastrados.</p>
+      </div>
+      <div class="caixa-info">
+        <h3>Backup</h3>
+        <p>Baixe uma cópia de tudo e guarde no seu Google Drive. Para levar os dados para outro aparelho, restaure esse arquivo nele.</p>
+        <div class="controles">
+          <button class="btn btn-principal" id="exportar">Baixar backup (.json)</button>
+          <button class="btn" id="exportar-csv">Baixar planilha (.csv)</button>
+          <label class="btn" style="cursor:pointer">Restaurar backup<input type="file" id="importar" hidden></label>
+        </div>
+        <p style="font-size:12px">Restaurar substitui tudo o que está no app pelos dados do arquivo.</p>
+      </div>
+      ${nuvem ? '<div class="caixa-info"><h3>Conta</h3><p id="conta-email"></p><div class="controles"><button class="btn" id="trocar-senha">Trocar senha</button><button class="btn" id="sair">Sair</button></div></div>' : ''}
+      <div class="caixa-info">
+        <h3>Apagar tudo</h3><p>Remove todas as parcerias e recebimentos deste app. Faça um backup antes.</p>
+        <button class="btn btn-perigo" id="apagar">Apagar todos os dados</button>
+      </div>`;
+  }
+  function baixar(nome, conteudo, tipo) {
+    const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: nome }); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  function ligarAjustes() {
+    const hoje = C.hojeISO();
+    $('#exportar').addEventListener('click', () => baixar(`parcerias-backup-${hoje}.json`, JSON.stringify({ app: 'gestao-ugc', versao: 1, exportado_em: new Date().toISOString(), ...UI.dados }, null, 1), 'application/json'));
+    $('#exportar-csv').addEventListener('click', () => {
+      const idx = C.indexarPagamentos(UI.dados.pagamentos);
+      const cols = ['marca', 'formato', 'data_fechamento', 'plataforma', 'qtd_videos', 'qtd_stories', 'qtd_fotos', 'produto_prevista', 'produto_efetiva', 'entrega_prevista', 'entrega_efetiva', 'pagamento_previsto', 'valor_produto', 'cache_contratado', 'recorrencia', 'status', 'cupom', 'link', 'observacoes'];
+      const cel = (v) => { if (v == null) return ''; const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const linhas = [cols.concat(['recebido', 'a_receber']).join(';')].concat(UI.dados.parcerias.map((p) => cols.map((c) => cel(p[c])).concat([cel(C.recebidoDe(p, idx)), cel(C.saldoDe(p, idx))]).join(';')));
+      baixar(`parcerias-${hoje}.csv`, '﻿' + linhas.join('\n'), 'text/csv;charset=utf-8');
+    });
+    $('#importar').addEventListener('change', async (e) => {
+      const arq = e.target.files[0]; if (!arq) return;
+      try {
+        const d = JSON.parse(await arq.text());
+        if (!Array.isArray(d.parcerias) || !Array.isArray(d.pagamentos)) throw new Error('Arquivo não é um backup deste app.');
+        if (!confirm(`Restaurar ${d.parcerias.length} parcerias e ${d.pagamentos.length} recebimentos?\n\nIsso substitui os ${UI.dados.parcerias.length} registros atuais.`)) return;
+        await S.substituirTudo(d); await UI.recarregar(); aviso('Backup restaurado.'); UI.render();
+      } catch (err) { alert('Não foi possível restaurar: ' + err.message); }
+      e.target.value = '';
+    });
+    $('#apagar').addEventListener('click', async () => {
+      if (!confirm('Apagar TODAS as parcerias e recebimentos? Não dá para desfazer (a não ser com um backup).')) return;
+      try { await S.substituirTudo({ parcerias: [], pagamentos: [] }); await UI.recarregar(); aviso('Dados apagados.'); UI.render(); }
+      catch (err) { alert('Não foi possível apagar. Nada foi alterado.\n\n' + err.message); }
+    });
+    if ($('#sair')) { S.usuaria().then((u) => { $('#conta-email').textContent = u ? `Conectada como ${u.email}` : ''; }); $('#sair').addEventListener('click', async () => { await S.sair(); location.reload(); }); $('#trocar-senha').addEventListener('click', () => UI.telaNovaSenha()); }
+  }
+
+
+  Object.assign(UI, { telaAjustes, ligarAjustes });
+})(window.UI);
