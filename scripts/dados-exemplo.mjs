@@ -52,8 +52,8 @@ const marcasCad = [...marcas.map((m) => ({ id: mIds[m], nome: m, etapa: 'parceir
 parcerias.forEach((p) => { p.marca_id = mIds[p.marca]; });
 const interacoes = [
   { id: id(9200), marca_id: id(9100), data: dia(12, 2), tipo: 'email', resumo: 'Mandei mídia kit e proposta de 2 vídeos', valor_proposto: 900, followup: dia(12, 10), followup_feito: false },
-  { id: id(9201), marca_id: id(9100), data: dia(11, 20), tipo: 'instagram', resumo: 'Marca respondeu o direct pedindo valores', valor_proposto: null, followup: null, followup_feito: false },
-  { id: id(9202), marca_id: id(9101), data: dia(12, 12), tipo: 'whatsapp', resumo: 'Primeiro contato com a agência', valor_proposto: null, followup: dia(12, 16), followup_feito: false },
+  { id: id(9201), marca_id: id(9100), data: dia(11, 20), tipo: 'mensagem', resumo: 'Marca respondeu o direct pedindo valores', valor_proposto: null, followup: null, followup_feito: false },
+  { id: id(9202), marca_id: id(9101), data: dia(12, 12), tipo: 'mensagem', resumo: 'Primeiro contato com a agência', valor_proposto: null, followup: dia(12, 16), followup_feito: false },
   { id: id(9203), marca_id: mIds['Casa Lume'], data: dia(12, 5), tipo: 'reuniao', resumo: 'Call sobre campanha de verão', valor_proposto: 1500, followup: dia(12, 18), followup_feito: false }];
 const pagas = parcerias.filter((p) => p.formato !== 'permuta' && p.status !== 'Cancelada');
 const direitos_uso = [
