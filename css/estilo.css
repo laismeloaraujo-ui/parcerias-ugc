@@ -1,11 +1,11 @@
 :root {
   /* Paleta do portfólio (guia de marca atual): creme, café, oliva, terracota e caramelo.
      Os nomes das variáveis (vinho, azul, manteiga) ficaram os mesmos para não mexer no resto do app:
-     vinho = cor principal (oliva), azul = apoio (terracota), manteiga = caramelo claro. */
+     vinho = cor principal (café; o oliva fica só em detalhes), azul = apoio (terracota), manteiga = caramelo claro. */
   --fundo: #F4EDE1;
   --cartao: #FBF7F0;
-  --vinho: #5F643C;
-  --vinho-claro: #E7E8D3;
+  --vinho: #5A3E2B;
+  --vinho-claro: #F0E4D6;
   --azul: #C08457;
   --azul-claro: #F5E6D8;
   --manteiga: #E8CFA9;
@@ -14,7 +14,7 @@
   --tinta-2: #5E5248;
   --tinta-3: #74675A;
   --linha: #E3D8C6;
-  --serie-cache: #6B7044;
+  --serie-cache: #5A3E2B;
   --serie-permuta: #C08457;
   --ok: #2E7D4F; --ok-bg: #E6F2EA;
   --alerta: #8A5A00; --alerta-bg: #FBF0CC;
@@ -261,7 +261,7 @@ button.kpi { font: inherit; color: inherit; text-align: left; width: 100%; }
 .pend.sem-data { border-left-color: var(--serie-permuta); } .pend.sem-data .ic { background: var(--azul-claro); color: #8A5A35; }
 .pend.completar { border-left-color: var(--linha); }
 .pend.feita { opacity: .7; } .pend.feita b { text-decoration: line-through; } .pend.feita .ic { background: var(--ok-bg); color: var(--ok); }
-.btn-acao { flex: none; padding: 8px 12px; font-size: 14px; font-weight: 600; color: var(--vinho); border-color: #D3D6B4; background: var(--vinho-claro); white-space: nowrap; }
+.btn-acao { flex: none; padding: 8px 12px; font-size: 14px; font-weight: 600; color: var(--vinho); border-color: #E3D2BE; background: var(--vinho-claro); white-space: nowrap; }
 .btn-acao:hover { border-color: var(--vinho); }
 
 /* produção por etapa */
@@ -371,7 +371,7 @@ button.kpi { font: inherit; color: inherit; text-align: left; width: 100%; }
 .fn-tx > span, .fn-tx small { display: block; font-size: 12px; color: var(--tinta-2); }
 .fn-tx small { color: var(--tinta-3); }
 .fn-av { flex: none; width: 38px; border: 0; border-left: 1px solid var(--linha); background: var(--vinho-claro); color: var(--vinho); font-size: 20px; font-weight: 700; border-radius: 0 10px 10px 0; }
-.fn-av:hover { background: #DCDFC0; }
+.fn-av:hover { background: #E8DACA; }
 .txt-atraso { color: var(--critico); font-weight: 600; }
 .ed-post { display: flex; align-items: center; gap: 8px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 4px 10px 4px 0; }
 .ed-post.feito { opacity: .75; }
@@ -462,7 +462,7 @@ label.check input { width: auto; }
 .mt-val small { font-size: 14px; font-weight: 500; color: var(--tinta-3); }
 .mt-val:hover small { color: var(--vinho); }
 .mt-barra { height: 8px; border-radius: 999px; background: #EBE1D0; overflow: hidden; }
-.mt-barra i { display: block; height: 100%; background: var(--vinho); border-radius: 999px; }
+.mt-barra i { display: block; height: 100%; background: #6B7044; border-radius: 999px; }
 .mt-card.bateu .mt-barra i { background: var(--ok); }
 .mt-falta { font-size: 13px; color: var(--tinta-2); margin: 0; }
 .mt-comp { font-size: 12px; color: var(--tinta-3); margin: 0; }
@@ -470,7 +470,7 @@ label.check input { width: auto; }
 .rent-tabela td:first-child { white-space: normal; min-width: 140px; }
 tr.clicavel { cursor: pointer; }
 tr.clicavel:hover td { background: #F7F1E7; }
-.boas-vindas { background: var(--vinho-claro); border: 1px solid #D3D6B4; border-radius: var(--raio); padding: 16px; margin-bottom: 16px; }
+.boas-vindas { background: var(--vinho-claro); border: 1px solid #E3D2BE; border-radius: var(--raio); padding: 16px; margin-bottom: 16px; }
 .boas-vindas h3 { color: var(--vinho); margin-bottom: 8px; }
 .boas-vindas ol { margin: 0 0 10px 18px; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--tinta-2); }
 .boas-vindas .controles { gap: 8px; flex-wrap: wrap; }
@@ -496,3 +496,4 @@ tr.clicavel:hover td { background: #F7F1E7; }
   .nav-mes .btn { min-width: 40px; min-height: 40px; }
   .btn-texto { min-height: 36px; }
 }
+.boas-vindas a { color: var(--vinho); font-weight: 600; }
